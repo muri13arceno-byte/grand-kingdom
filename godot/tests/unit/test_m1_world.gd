@@ -36,13 +36,21 @@ func _floor() -> void:
 	_nodes.append(body)
 
 
-func test_toon_material_is_cached_with_outline() -> void:
-	var a: ShaderMaterial = Toon.material(Palette.PLASTER, true)
-	var b: ShaderMaterial = Toon.material(Palette.PLASTER, true)
+func test_toon_material_is_cached() -> void:
+	var a: ShaderMaterial = Toon.material(Palette.PLASTER)
+	var b: ShaderMaterial = Toon.material(Palette.PLASTER)
 	check(a == b, "material da mesma cor deveria ser reaproveitado")
 	check(a.shader != null, "shader toon não carregou")
-	check(a.next_pass is ShaderMaterial, "contorno deveria estar no next_pass")
-	check(Toon.material(Palette.PLASTER, false).next_pass == null, "sem contorno não deveria ter next_pass")
+	check(a.next_pass == null, "contorno agora é pós-processo, não next_pass")
+	check(Toon.material(Palette.PLASTER, 0.6) != a, "brilho diferente deveria gerar outro material")
+
+
+func test_camera_has_screen_outline() -> void:
+	var player: Player = _spawn(PLAYER) as Player
+	var line: Node = player.get_node_or_null(^"CameraRig/Pitch/SpringArm3D/Camera3D/ScreenOutline")
+	check(line is ScreenOutline, "câmera deveria ter o contorno em tela")
+	await tree.process_frame
+	check((line as MeshInstance3D).material_override is ShaderMaterial, "contorno sem material")
 
 
 func test_stage_has_village_field_and_castle() -> void:

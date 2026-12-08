@@ -32,3 +32,13 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
 - Ação nova no input map: `crouch` (C / clique do analógico direito).
 - Velocidades: andar 3,2 m/s, correr 6,5 m/s, agachado 1,6 m/s, pulo baixo (3,6 m/s para cima).
 - "Interagir" fica para quando houver algo com que interagir (M3/M5).
+
+## 2026-12-08 — Melhoria de qualidade visual
+- **Pedido do usuário:** o estilo estava certo, mas a qualidade baixa (personagem com "marca de rascunho"). Subir a qualidade de tudo, principalmente do personagem, num 3D cartoon liso e caprichado, com personagens únicos do jogo.
+- **Escolha do usuário (opção A):** usar corpo base e animações CC0 da Quaternius como base e fazer por cima o visual do jogo. Os dois downloads foram aprovados por ele.
+- **Decidido por Claude (pode mudar):**
+  - Contorno virou pós-processo em tela (profundidade + normal), no lugar do casco invertido.
+  - Estrada pintada pelo shader do chão em vez de blocos; grama, flores e trigo com vento em MultiMesh.
+  - Roupas geradas por código a partir do próprio corpo (`ClothBuilder`), sem Blender, mantendo a regra de não modelar fora do jogo.
+  - Texturas de pele da Quaternius removidas (pele lisa, rosto limpo de 16 anos); corpo afinado por osso para o físico da ficha.
+  - Velocidades de andar/correr do M1 mantidas; a animação mistura andar, trote e corrida pela velocidade para o pé não escorregar.

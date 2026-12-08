@@ -2,25 +2,23 @@ class_name Toon
 extends RefCounted
 ## Fábrica de materiais toon. Reaproveita um material por cor
 ## (menos materiais = menos trocas de estado na GPU).
+## O contorno não é mais por material: é um pós-processo em tela
+## (shaders/screen_outline.gdshader, preso à câmera).
 
 const TOON_SHADER: Shader = preload("res://shaders/toon.gdshader")
-const OUTLINE_SHADER: Shader = preload("res://shaders/outline.gdshader")
 
 static var _cache: Dictionary[String, ShaderMaterial] = {}
 
 
-static func material(color: Color, outline: bool = false) -> ShaderMaterial:
-	var key: String = "%s|%s" % [color.to_html(), outline]
+## spec: brilho especular (0 = fosco; cabelo ~0.6; metal ~1.2).
+static func material(color: Color, spec: float = 0.0) -> ShaderMaterial:
+	var key: String = "%s|%.2f" % [color.to_html(), spec]
 	if _cache.has(key):
 		return _cache[key]
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = TOON_SHADER
 	mat.set_shader_parameter(&"albedo", color)
 	mat.set_shader_parameter(&"shadow_tint", Palette.SHADOW_TINT)
-	if outline:
-		var line: ShaderMaterial = ShaderMaterial.new()
-		line.shader = OUTLINE_SHADER
-		line.set_shader_parameter(&"outline_color", Palette.OUTLINE)
-		mat.next_pass = line
+	mat.set_shader_parameter(&"spec_strength", spec)
 	_cache[key] = mat
 	return mat

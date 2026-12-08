@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scenes/player/player_model.gd" id="2_model"]
 [ext_resource type="Script" path="res://scenes/player/camera_rig.gd" id="3_rig"]
+[ext_resource type="Script" path="res://scripts/screen_outline.gd" id="4_outline"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 resource_local_to_scene = true
@@ -41,3 +42,6 @@ margin = 0.15
 current = true
 fov = 65.0
 far = 1200.0
+
+[node name="ScreenOutline" type="MeshInstance3D" parent="CameraRig/Pitch/SpringArm3D/Camera3D"]
+script = ExtResource("4_outline")
