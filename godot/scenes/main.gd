@@ -1,15 +1,54 @@
 extends Node3D
-## Cena principal do M1 "Pé na estrada": cenário de estilo + jogador.
-## Esc solta o mouse; clique na tela prende de novo.
+## Cena do jogo: cenário da vila + jogador com o corpo da ficha.
+## Esc abre o menu de pausa (continuar, salvar em um espaço, voltar ao título).
+## Sem jogo começado (abriu a cena direto), começa com o Murilo.
+
+const TITLE_SCENE: String = "res://scenes/menu/title_screen.tscn"
+const AUTOSAVE_SECONDS: float = 300.0
 
 @onready var _player: Player = $Player
 @onready var _mode_label: Label = $UI/Help/Mode
 
+var _pause: PanelContainer
+var _pause_status: Label
+var _slot_buttons: Dictionary[String, Button] = {}
+var _confirm_slot: String = ""
+var _notice: Label
+var _notice_timer: Timer
+
 
 func _ready() -> void:
+	# O menu de pausa precisa ouvir o Esc com o jogo pausado; o mundo e o jogador param.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for child: Node in [_player, $VillageStage]:
+		child.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if GameState.sheet == null:
+		GameState.start_new_game(CharacterOptions.murilo())
+	if GameState.player_position is Vector3:
+		_player.global_position = GameState.player_position
 	var rig: CameraRig = _player.get_camera_rig()
 	rig.mode_changed.connect(_on_camera_mode_changed)
 	_on_camera_mode_changed(rig.mode)
+	_build_pause_menu()
+	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
+	_notice.name = "Notice"
+	_notice.visible = false
+	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_notice.offset_top = 16
+	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	$UI.add_child(_notice)
+	_notice_timer = Timer.new()
+	_notice_timer.one_shot = true
+	_notice_timer.wait_time = 8.0
+	_notice_timer.timeout.connect(func() -> void: _notice.visible = false)
+	add_child(_notice_timer)
+	var timer: Timer = Timer.new()
+	timer.name = "AutosaveTimer"
+	timer.wait_time = AUTOSAVE_SECONDS
+	timer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	timer.timeout.connect(autosave)
+	add_child(timer)
+	timer.start()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	EventBus.game_started.emit()
@@ -17,11 +56,116 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		set_menu_open(not _pause.visible)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
 
+func set_menu_open(open: bool) -> void:
+	_pause.visible = open
+	GameState.set_paused(open)
+	_pause_status.text = ""
+	# A confirmação de substituir só vale enquanto o aviso está na tela.
+	_confirm_slot = ""
+	if open:
+		autosave()
+		_refresh_slots()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(_pause.find_child("Continue", true, false) as Button).grab_focus()
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Salva no espaço com a posição atual do jogador.
+## Espaço com save de versão mais nova pede um segundo clique para substituir.
+func save_to(slot: String) -> Error:
+	GameState.player_position = _player.global_position
+	var err: Error = SaveSystem.save_slot(slot, _confirm_slot == slot)
+	_confirm_slot = ""
+	if err == ERR_ALREADY_EXISTS:
+		_confirm_slot = slot
+		_pause_status.text = "O espaço %s tem um save de uma versão mais nova do jogo. Clique de novo para substituir." % slot
+		return err
+	_pause_status.text = "Salvo no espaço %s." % slot if err == OK else "Não deu para salvar (erro %d)." % err
+	_refresh_slots()
+	return err
+
+
+## Ponto de autosave: abrir o menu, voltar ao título e a cada 5 minutos de jogo.
+## Se o automático for de uma versão mais nova do jogo, ele não é substituído:
+## o menu avisa para salvar num espaço.
+func autosave() -> Error:
+	GameState.player_position = _player.global_position
+	var err: Error = SaveSystem.autosave()
+	var msg: String = ""
+	if err == ERR_ALREADY_EXISTS:
+		msg = "O save automático é de uma versão mais nova do jogo e não foi substituído. Salve num espaço."
+	elif err != OK:
+		msg = "O save automático falhou (erro %d). Salve num espaço." % err
+	if not msg.is_empty():
+		_pause_status.text = msg
+		# Fora do menu (autosave de 5 em 5 minutos) o aviso aparece na tela por um tempo.
+		_notice.text = msg
+		_notice.visible = true
+		_notice_timer.start()
+	return err
+
+
+func _back_to_title() -> void:
+	autosave()
+	GameState.set_paused(false)
+	get_tree().change_scene_to_file(TITLE_SCENE)
+
+
 func _on_camera_mode_changed(mode: CameraRig.Mode) -> void:
 	_mode_label.text = "Câmera: %s" % ("ombro" if mode == CameraRig.Mode.SHOULDER else "distante")
+
+
+func _build_pause_menu() -> void:
+	_pause = PanelContainer.new()
+	_pause.name = "PauseMenu"
+	_pause.process_mode = Node.PROCESS_MODE_ALWAYS
+	_pause.theme = UiTheme.get_theme()
+	_pause.set_anchors_preset(Control.PRESET_CENTER)
+	_pause.offset_left = -280
+	_pause.offset_right = 280
+	_pause.offset_top = -260
+	_pause.offset_bottom = 260
+	_pause.visible = false
+	$UI.add_child(_pause)
+	var v: VBoxContainer = VBoxContainer.new()
+	v.add_theme_constant_override(&"separation", 12)
+	_pause.add_child(v)
+	var title: Label = UiTheme.title_label("Pausa", 34)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var who: Label = UiTheme.small_label(GameState.sheet.full_name(), 18)
+	who.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(who)
+	var cont: Button = Button.new()
+	cont.name = "Continue"
+	cont.text = "Continuar"
+	cont.pressed.connect(set_menu_open.bind(false))
+	v.add_child(cont)
+	v.add_child(UiTheme.title_label("Salvar", 20))
+	for slot: String in SaveSystem.SLOTS:
+		var b: Button = Button.new()
+		b.pressed.connect(save_to.bind(slot))
+		v.add_child(b)
+		_slot_buttons[slot] = b
+	var title_btn: Button = Button.new()
+	title_btn.text = "Voltar ao título"
+	title_btn.pressed.connect(_back_to_title)
+	v.add_child(title_btn)
+	_pause_status = UiTheme.small_label("", 16)
+	v.add_child(_pause_status)
+
+
+func _refresh_slots() -> void:
+	for slot: String in _slot_buttons:
+		var slot_info: Dictionary = SaveSystem.slot_info(slot)
+		var mark: String = " (atual)" if SaveSystem.current_slot == slot else ""
+		_slot_buttons[slot].text = "Espaço %s: %s%s" % [slot, SaveSystem.slot_label(slot_info), mark]

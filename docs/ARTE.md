@@ -74,6 +74,11 @@ Cores de reino seguem a lore (`docs/lore/enciclopedia.md`): Valdória azul-escur
 - O visual é do jogo: roupas geradas por código em `godot/scripts/cloth_builder.gd` (casca do corpo recortada por osso e inflada; barra da túnica, cinto, capuz e cobertor). Como usam os pesos do corpo, deformam junto em qualquer animação.
 - Corpo afinado por osso (`ClothBuilder.Body.slim`) para cada personagem ter o físico da ficha. Cabeça +16% e mãos +12% (escala de osso). Rosto do Murilo rejuvenescido por código (mandíbula e queixo mais estreitos, olhos maiores, sobrancelhas finas) e quadril/alto da coxa escondidos sob a túnica para nada atravessar a roupa.
 - Animações: parado, andar, trote, corrida, agachado e pulo, misturadas pela velocidade real (o pé não escorrega). As animações só giram ossos (sem posição nem escala, menos a pélvis), então as proporções de cada personagem ficam.
+- **Criação de personagem (M2):** corpo masculino e feminino com o mesmo esqueleto; altura por escala; físico por afinamento de osso; rosto deformado por código (formato, nariz, boca, orelhas, juventude); olhos tingidos por cor (`iris_color` no `character.gdshader`); barba por fazer pintada na pele; sardas, cicatrizes e pinta como pequenas peças coladas no rosto.
+- Tons de pele: muito clara `#EBC6AA`, clara `#DFB28E`, rosada `#DCA387`, trigueira `#D7A279`, morena `#C98E62`, oliva `#B98A5A`, morena escura `#9C6A44`, parda `#865636`, escura `#6A422B`, muito escura `#4F3121`.
+- Cabelo: preto `#2A2326`, castanho-escuro `#4A3226`, castanho `#6E4A30`, ruivo `#A4482A`, loiro-palha `#C9A25E`, loiro-claro `#E2C98E`, grisalho `#8C8A88`, branco `#DEDAD2`.
+- Roupa por classe (`Palette.OUTFITS`, túnica): camponês marrom de lã, ferreiro `#6E5B4C`, caçador verde `#5E7A3E`, mercador azul `#3F6A8C`, nobre vinho `#8E2F3A` com corda dourada e capuz azul de Valdória, órfão cinza `#8A8274`.
+- Interface: pergaminho `UiTheme.PARCHMENT`, couro nas bordas, tinta escura e azul de Valdória `#1F3A6B` no destaque.
 - Prints de perto: `Godot_console.exe --path godot -s res://tools/character_shot.gd -- <pasta>`.
 
 ## Ambiente

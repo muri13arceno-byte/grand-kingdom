@@ -42,3 +42,15 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Roupas geradas por código a partir do próprio corpo (`ClothBuilder`), sem Blender, mantendo a regra de não modelar fora do jogo.
   - Texturas de pele da Quaternius removidas (pele lisa, rosto limpo de 16 anos); corpo afinado por osso para o físico da ficha.
   - Velocidades de andar/correr do M1 mantidas; a animação mistura andar, trote e corrida pela velocidade para o pé não escorregar.
+
+## 2026-12-08 — M2 Criação de personagem
+- **Decidido por Claude (pode mudar):**
+  - O jogo abre na tela de título (cena principal virou `scenes/menu/title_screen.tscn`); "Continuar" abre o save mais recente.
+  - Saves em **JSON** (`user://saves/slot_1..3.json` e `slot_auto.json`), não em `.tres`: um `.tres` pode carregar script e rodar código, um save baixado da internet não deve poder. A ficha continua um Resource (`CharacterSheet`) e o Murilo fica salvo como `.tres` em `godot/data/characters/`.
+  - Gravação segura (arquivo temporário e depois troca) e campo `version`; migração passo a passo (v0 → v1). Save de versão mais nova é recusado.
+  - 3 espaços + autosave. O menu de pausa (Esc) salva no espaço escolhido.
+  - Corpo feminino e cabelos novos copiados do pacote Quaternius já aprovado (sem download novo).
+  - Roupa muda de cor pela classe social (`Palette.OUTFITS`); o corte é o mesmo para todos por enquanto.
+  - Regras de trava: "Veterano" de luta pede 20+ anos; "Fita da irmã" pede irmãos; segredo "Sabe ler e esconde" pede o ofício de leitura. Ao mudar uma escolha que quebra outra, a outra volta para uma opção válida.
+  - Valores de começo por classe: camponês 7 cobres, órfão 2, ferreiro 15, caçador 10, mercador 60, nobre 1 prata e 50 cobres. Partir "por fome" corta o dinheiro pela metade.
+  - Barba por fazer pintada na pele (cor de vértice), barba cheia com malha própria.

@@ -1,6 +1,6 @@
 extends Node
-## Estado global do jogo (o que precisa sobreviver a troca de cenas).
-## Save/load chega no M2; aqui só o básico.
+## Estado global do jogo (o que precisa sobreviver a troca de cenas e ir para o save).
+## O save em si fica em SaveSystem; aqui só os dados e a conversão para dicionário.
 
 const START_YEAR: int = 1187
 
@@ -8,6 +8,16 @@ var year: int = START_YEAR
 var day: int = 1
 var coins: int = 0
 var paused: bool = false
+## Ficha do personagem atual (null = nenhum jogo começado: usa o Murilo).
+var sheet: CharacterSheet = null
+## Valores que começam pela ficha e depois mudam jogando.
+var attributes: Dictionary[StringName, int] = {}
+var skills: Dictionary[StringName, int] = {}
+var items: Array[String] = []
+var reputation: Dictionary[StringName, int] = {}
+var quests: Array[Dictionary] = []
+## Onde o jogador estava ao salvar (null = ponto inicial da cena).
+var player_position: Variant = null
 var _flags: Dictionary[StringName, Variant] = {}
 
 
@@ -16,7 +26,32 @@ func reset() -> void:
 	day = 1
 	coins = 0
 	paused = false
+	sheet = null
+	attributes.clear()
+	skills.clear()
+	items.clear()
+	reputation.clear()
+	quests.clear()
+	player_position = null
 	_flags.clear()
+
+
+## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
+func start_new_game(new_sheet: CharacterSheet) -> void:
+	reset()
+	sheet = new_sheet
+	var d: Dictionary = CharacterOptions.derive(new_sheet)
+	coins = d["coins"]
+	attributes.assign(d["attributes"])
+	skills.assign(d["skills"])
+	items.assign(d["items"])
+	reputation.assign(d["reputation"])
+	var quest: Dictionary = d["quest"]
+	if not String(quest.get("title", "")).is_empty():
+		quests.append({"id": String(quest["id"]), "title": quest["title"], "desc": quest["desc"], "done": false})
+	if d["can_read"]:
+		set_flag(&"sabe_ler", true)
+	EventBus.coins_changed.emit(coins)
 
 
 func set_flag(flag: StringName, value: Variant = true) -> void:
@@ -47,3 +82,82 @@ func set_paused(value: bool) -> void:
 	paused = value
 	get_tree().paused = value
 	EventBus.game_paused.emit(value)
+
+
+# ---------------------------------------------------------------- save
+
+## Só tipos simples (JSON). Flags com valores complexos são ignoradas.
+func to_dict() -> Dictionary:
+	var flags: Dictionary = {}
+	for f: StringName in _flags:
+		var v: Variant = _flags[f]
+		if v is bool or v is int or v is float or v is String:
+			flags[String(f)] = v
+	var out: Dictionary = {
+		"year": year, "day": day, "coins": coins,
+		"attributes": _str_keys(attributes), "skills": _str_keys(skills),
+		"items": items.duplicate(), "reputation": _str_keys(reputation),
+		"quests": quests.duplicate(true), "flags": flags,
+	}
+	if player_position is Vector3:
+		var p: Vector3 = player_position
+		out["position"] = [p.x, p.y, p.z]
+	return out
+
+
+## Lê o estado de um save (já migrado). Tipos errados viram o padrão.
+func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
+	reset()
+	sheet = new_sheet
+	year = _int(data.get("year"), START_YEAR)
+	day = maxi(_int(data.get("day"), 1), 1)
+	coins = maxi(_int(data.get("coins"), 0), 0)
+	attributes = _int_dict(data.get("attributes", {}))
+	skills = _int_dict(data.get("skills", {}))
+	reputation = _int_dict(data.get("reputation", {}))
+	for item: Variant in _as_array(data.get("items", [])):
+		if item is String:
+			items.append(item)
+	for q: Variant in _as_array(data.get("quests", [])):
+		if q is Dictionary:
+			quests.append(q)
+	var flags: Variant = data.get("flags", {})
+	if flags is Dictionary:
+		for f: Variant in flags:
+			var v: Variant = flags[f]
+			if v is bool or v is int or v is float or v is String:
+				_flags[StringName(str(f))] = v
+	var pos: Variant = data.get("position", null)
+	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
+		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	# Saves sem habilidades (versões antigas) ganham as da origem.
+	if skills.is_empty() and sheet != null:
+		var d: Dictionary = CharacterOptions.derive(sheet)
+		attributes.assign(d["attributes"])
+		skills.assign(d["skills"])
+		reputation.assign(d["reputation"])
+	EventBus.coins_changed.emit(coins)
+
+
+static func _int(v: Variant, default: int) -> int:
+	return int(v) if v is int or v is float else default
+
+
+static func _str_keys(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k: Variant in d:
+		out[str(k)] = d[k]
+	return out
+
+
+static func _int_dict(v: Variant) -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	if v is Dictionary:
+		for k: Variant in v:
+			if v[k] is int or v[k] is float:
+				out[StringName(str(k))] = int(v[k])
+	return out
+
+
+static func _as_array(v: Variant) -> Array:
+	return v if v is Array else []
