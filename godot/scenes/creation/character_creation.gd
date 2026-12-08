@@ -25,6 +25,8 @@ var step: int = 0
 ## false nos testes: terminar não troca de cena.
 var auto_start: bool = true
 var chosen_slot: String = ""
+## Espaço que já avisou ter save de versão mais nova (o próximo clique substitui).
+var _confirm_slot: String = ""
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _model: PlayerModel
@@ -164,7 +166,12 @@ func finish(slot: String) -> Error:
 		_errors.text = "\n".join(problems)
 		return ERR_INVALID_DATA
 	GameState.start_new_game(sheet.copy())
-	var err: Error = SaveSystem.save_slot(slot)
+	var err: Error = SaveSystem.save_slot(slot, _confirm_slot == slot)
+	_confirm_slot = ""
+	if err == ERR_ALREADY_EXISTS:
+		_confirm_slot = slot
+		_errors.text = "O espaço %s tem um save de uma versão mais nova do jogo. Clique de novo para substituir." % slot
+		return err
 	if err != OK:
 		_errors.text = "Não deu para salvar (erro %d)." % err
 		return err
@@ -565,7 +572,7 @@ func _build_summary() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		var slot_info: Dictionary = SaveSystem.slot_info(slot)
-		b.text = "Espaço %s\n%s" % [slot, slot_info["name"] if slot_info["valid"] else ("save danificado" if slot_info["exists"] else "vazio")]
+		b.text = "Espaço %s\n%s" % [slot, SaveSystem.slot_label(slot_info)]
 		b.tooltip_text = "Vai substituir o save deste espaço" if slot_info["exists"] else ""
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.button_pressed = slot == chosen_slot

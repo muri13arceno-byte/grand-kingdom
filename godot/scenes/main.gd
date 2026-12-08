@@ -12,6 +12,7 @@ const AUTOSAVE_SECONDS: float = 300.0
 var _pause: PanelContainer
 var _pause_status: Label
 var _slot_buttons: Dictionary[String, Button] = {}
+var _confirm_slot: String = ""
 
 
 func _ready() -> void:
@@ -63,9 +64,15 @@ func set_menu_open(open: bool) -> void:
 
 
 ## Salva no espaço com a posição atual do jogador.
+## Espaço com save de versão mais nova pede um segundo clique para substituir.
 func save_to(slot: String) -> Error:
 	GameState.player_position = _player.global_position
-	var err: Error = SaveSystem.save_slot(slot)
+	var err: Error = SaveSystem.save_slot(slot, _confirm_slot == slot)
+	_confirm_slot = ""
+	if err == ERR_ALREADY_EXISTS:
+		_confirm_slot = slot
+		_pause_status.text = "O espaço %s tem um save de uma versão mais nova do jogo. Clique de novo para substituir." % slot
+		return err
 	_pause_status.text = "Salvo no espaço %s." % slot if err == OK else "Não deu para salvar (erro %d)." % err
 	_refresh_slots()
 	return err
@@ -131,9 +138,4 @@ func _refresh_slots() -> void:
 	for slot: String in _slot_buttons:
 		var slot_info: Dictionary = SaveSystem.slot_info(slot)
 		var mark: String = " (atual)" if SaveSystem.current_slot == slot else ""
-		var what: String = "vazio"
-		if slot_info["valid"]:
-			what = slot_info["name"]
-		elif slot_info["exists"]:
-			what = "save danificado (salvar substitui)"
-		_slot_buttons[slot].text = "Espaço %s: %s%s" % [slot, what, mark]
+		_slot_buttons[slot].text = "Espaço %s: %s%s" % [slot, SaveSystem.slot_label(slot_info), mark]

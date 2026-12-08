@@ -251,6 +251,12 @@ func test_newer_or_broken_save_is_refused() -> void:
 	check_eq(_saves().call("load_slot", "auto"), ERR_FILE_CORRUPT, "save sem ficha nem estado:")
 	var info: Dictionary = _saves().call("slot_info", "3")
 	check(info["exists"] and not info["valid"], "save quebrado tem que poder ser apagado, mas não carregado")
+	check(not info["newer"], "save quebrado não é de versão nova")
+	check((_saves().call("slot_info", "1") as Dictionary)["newer"], "versão 99 aparece como versão mais nova")
+	# Substituir um save de versão mais nova pede confirmação.
+	_gs().call("start_new_game", CharacterOptions.murilo())
+	check_eq(_saves().call("save_slot", "1"), ERR_ALREADY_EXISTS, "não substitui save mais novo sem confirmar:")
+	check_eq(_saves().call("save_slot", "1", true), OK, "substitui com confirmação:")
 
 
 func test_save_keeps_backup_during_swap() -> void:

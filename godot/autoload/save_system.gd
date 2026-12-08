@@ -46,11 +46,15 @@ func has_save(slot: String) -> bool:
 ## Salva o GameState atual. Grava num arquivo temporário e só troca se a
 ## gravação deu certo. O save antigo vira ".bak" durante a troca (no Windows o
 ## Godot apaga o destino antes de renomear), então sempre sobra um save inteiro.
-func save_slot(slot: String) -> Error:
+## Um save de versão mais nova do jogo só é substituído com replace_newer
+## (a tela pede confirmação); sem isso volta ERR_ALREADY_EXISTS.
+func save_slot(slot: String, replace_newer: bool = false) -> Error:
 	if not is_valid_slot(slot):
 		return ERR_INVALID_PARAMETER
 	if GameState.sheet == null:
 		return ERR_UNCONFIGURED
+	if is_newer(slot) and not replace_newer:
+		return ERR_ALREADY_EXISTS
 	var err: Error = DirAccess.make_dir_recursive_absolute(base_dir)
 	if err != OK:
 		return err
@@ -88,6 +92,20 @@ func save_slot(slot: String) -> Error:
 		current_slot = slot
 	saved.emit(slot)
 	return OK
+
+
+## O arquivo do slot é de uma versão do jogo mais nova que esta.
+func is_newer(slot: String) -> bool:
+	if not has_save(slot):
+		return false
+	var path: String = slot_path(slot)
+	if not FileAccess.file_exists(path):
+		path = backup_path(slot)
+	var json: JSON = JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return false
+	var v: Variant = (json.data as Dictionary).get("version")
+	return (v is float or v is int) and int(v) > VERSION
 
 
 func autosave() -> Error:
@@ -144,17 +162,29 @@ func load_slot(slot: String) -> Error:
 func slot_info(slot: String) -> Dictionary:
 	var data: Dictionary = read_valid(slot)
 	if data.is_empty():
-		return {"exists": has_save(slot), "valid": false}
+		return {"exists": has_save(slot), "valid": false, "newer": is_newer(slot)}
 	var sheet: CharacterSheet = CharacterSheet.from_dict(data["sheet"])
 	var state: Dictionary = data["state"]
 	var when: int = int(data.get("saved_at", 0)) if data.get("saved_at") is float or data.get("saved_at") is int else 0
 	return {
 		"exists": true,
 		"valid": true,
+		"newer": false,
 		"name": sheet.full_name(),
 		"day": int(state.get("day", 1)) if state.get("day") is float or state.get("day") is int else 1,
 		"saved_at": Time.get_datetime_string_from_unix_time(when, true) if when > 0 else "",
 	}
+
+
+## Texto curto do slot para os menus.
+static func slot_label(slot_info: Dictionary) -> String:
+	if slot_info.get("valid", false):
+		return slot_info["name"]
+	if slot_info.get("newer", false):
+		return "save de versão mais nova do jogo"
+	if slot_info.get("exists", false):
+		return "save danificado"
+	return "vazio"
 
 
 func delete_slot(slot: String) -> Error:

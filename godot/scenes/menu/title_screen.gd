@@ -172,7 +172,7 @@ func _fill_slots() -> void:
 			b.text = "%s · %s · dia %d\n%s" % [label, slot_info["name"], slot_info["day"], slot_info["saved_at"]]
 			b.pressed.connect(load_game.bind(slot))
 		elif slot_info["exists"]:
-			b.text = "%s · save danificado ou de versão mais nova" % label
+			b.text = "%s · %s" % [label, SaveSystem.slot_label(slot_info)]
 			b.disabled = true
 		else:
 			b.text = "%s · vazio" % label
