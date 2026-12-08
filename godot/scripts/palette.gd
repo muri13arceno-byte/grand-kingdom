@@ -9,10 +9,17 @@ const SHADOW_TINT: Color = Color("#9E8FCC")
 
 const GRASS: Color = Color("#6CC24A")
 const GRASS_DARK: Color = Color("#3F8F3A")
+const GRASS_LIGHT: Color = Color("#9ED15C")
 const HILL_FAR: Color = Color("#7FB08A")
 const DIRT: Color = Color("#C89B62")
 const DIRT_DARK: Color = Color("#9A7046")
 const WHEAT: Color = Color("#E8C35A")
+const WHEAT_DARK: Color = Color("#C9963E")
+
+const FLOWER_WHITE: Color = Color("#FBF6EC")
+const FLOWER_YELLOW: Color = Color("#F6D04D")
+const FLOWER_LILAC: Color = Color("#B79BE0")
+const FLOWER_RED: Color = Color("#E76F6A")
 
 const PLASTER: Color = Color("#F3E9D2")
 const TIMBER: Color = Color("#5A3A22")
@@ -27,6 +34,21 @@ const TOWER_WHITE: Color = Color("#ECEAE3")
 const VALDORIA_BLUE: Color = Color("#1F3A6B")
 const VALDORIA_SILVER: Color = Color("#D9DEE6")
 
-const SKIN: Color = Color("#E2B48C")
 const GAMBESON: Color = Color("#B9864E")
+
+# Murilo Corvaz (ficha): pele morena queimada de sol, cabelo preto,
+# túnica de lã crua marrom remendada, calça de pano grosso, botas gastas,
+# capuz de lã cinza e cobertor enrolado.
+const SKIN: Color = Color("#C98E62")
+const SKIN_SHADOW: Color = Color("#B0707A")
+const HAIR_BLACK: Color = Color("#2A2326")
+const TUNIC: Color = Color("#8C603F")
+const TUNIC_PATCH: Color = Color("#6B4A33")
+const PANTS: Color = Color("#B3A386")
+const BOOTS: Color = Color("#5E3C28")
+const ROPE: Color = Color("#D2B57A")
+const HOOD: Color = Color("#8F9198")
+const BLANKET: Color = Color("#9C5B45")
 const OUTLINE: Color = Color("#2A1C17")
+## Multiplica a cor da cena na linha do contorno (linha "colorida", não preta).
+const OUTLINE_TINT: Color = Color("#4D3342")

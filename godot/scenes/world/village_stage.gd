@@ -19,6 +19,7 @@ func _ready() -> void:
 	_build_road()
 	_build_village()
 	_build_field()
+	_build_grass()
 	_build_trees()
 	_build_hills()
 	_build_castle()
@@ -36,10 +37,10 @@ func _group(node_name: String) -> Node3D:
 
 
 func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color,
-		rot: Vector3 = Vector3.ZERO, outline: bool = false) -> MeshInstance3D:
+		rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = mesh
-	mi.material_override = Toon.material(color, outline)
+	mi.material_override = Toon.material(color)
 	mi.position = pos
 	mi.rotation = rot
 	parent.add_child(mi)
@@ -47,10 +48,10 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, color: Color,
 
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, color: Color,
-		rot: Vector3 = Vector3.ZERO, outline: bool = false) -> MeshInstance3D:
+		rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var m: BoxMesh = BoxMesh.new()
 	m.size = size
-	return _mesh(parent, m, pos, color, rot, outline)
+	return _mesh(parent, m, pos, color, rot)
 
 
 func _cylinder(parent: Node3D, radius_top: float, radius_bottom: float, height: float,
@@ -59,7 +60,7 @@ func _cylinder(parent: Node3D, radius_top: float, radius_bottom: float, height: 
 	m.top_radius = radius_top
 	m.bottom_radius = radius_bottom
 	m.height = height
-	m.radial_segments = segments
+	m.radial_segments = maxi(segments, 20)
 	m.rings = 1
 	return _mesh(parent, m, pos, color)
 
@@ -69,8 +70,8 @@ func _sphere(parent: Node3D, radius: float, pos: Vector3, color: Color,
 	var m: SphereMesh = SphereMesh.new()
 	m.radius = radius
 	m.height = radius * 2.0
-	m.radial_segments = 16
-	m.rings = 8
+	m.radial_segments = 24
+	m.rings = 12
 	var mi: MeshInstance3D = _mesh(parent, m, pos, color)
 	mi.scale = squash
 	return mi
@@ -108,42 +109,153 @@ func _solid_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3)
 
 # ---------------------------------------------------------------- chão e estrada
 
+const GROUND_SHADER: Shader = preload("res://shaders/ground.gdshader")
+const FOLIAGE_SHADER: Shader = preload("res://shaders/foliage.gdshader")
+
+## Áreas sem grama alta (casas e campo), como retângulos em XZ.
+var _no_grass: Array[Rect2] = []
+
+
 func _build_ground() -> void:
 	var g: Node3D = _group("Ground")
 	var plane: PlaneMesh = PlaneMesh.new()
 	plane.size = Vector2(600, 600)
-	_mesh(g, plane, Vector3.ZERO, Palette.GRASS)
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = GROUND_SHADER
+	mat.set_shader_parameter(&"shadow_tint", Palette.SHADOW_TINT)
+	mat.set_shader_parameter(&"grass", Palette.GRASS)
+	mat.set_shader_parameter(&"grass_dark", Palette.GRASS_DARK)
+	mat.set_shader_parameter(&"grass_light", Palette.GRASS_LIGHT)
+	mat.set_shader_parameter(&"dirt", Palette.DIRT)
+	mat.set_shader_parameter(&"dirt_dark", Palette.DIRT_DARK)
+	var ground: MeshInstance3D = MeshInstance3D.new()
+	ground.name = "GroundMesh"
+	ground.mesh = plane
+	ground.material_override = mat
+	g.add_child(ground)
 	_solid_box(g, Vector3(600, 2, 600), Vector3(0, -1, 0))
-	# Tufos de grama escura para quebrar o verde chapado.
-	for i: int in 90:
-		var p: Vector3 = Vector3(_rng.randf_range(-65, 65), 0.02, _rng.randf_range(-105, 35))
-		if absf(p.x - _road_x(p.z)) < 4.0:
-			continue
-		var tuft: PlaneMesh = PlaneMesh.new()
-		tuft.size = Vector2(_rng.randf_range(1.5, 4.0), _rng.randf_range(1.5, 4.0))
-		_mesh(g, tuft, p, Palette.GRASS_DARK, Vector3(0, _rng.randf() * TAU, 0))
 
 
-## Curva suave da estrada: x em função de z.
+## Curva suave da estrada: x em função de z (igual em shaders/ground.gdshader).
 func _road_x(z: float) -> float:
 	return sin(z * 0.035) * 6.0
 
 
+func _foliage_material(blade_height: float, sway: float) -> ShaderMaterial:
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = FOLIAGE_SHADER
+	mat.set_shader_parameter(&"shadow_tint", Palette.SHADOW_TINT)
+	mat.set_shader_parameter(&"blade_height", blade_height)
+	mat.set_shader_parameter(&"sway", sway)
+	return mat
+
+
+func _multimesh(parent: Node3D, node_name: String, mesh: Mesh, xforms: Array[Transform3D],
+		colors: PackedColorArray) -> MultiMeshInstance3D:
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for i: int in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+		# COLOR chega ao shader sem conversão: passar já em linear.
+		mm.set_instance_color(i, colors[i].srgb_to_linear())
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.name = node_name
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mmi)
+	return mmi
+
+
+func _grass_ok(p: Vector3, road_gap: float) -> bool:
+	if absf(p.x - _road_x(p.z)) < road_gap:
+		return false
+	for r: Rect2 in _no_grass:
+		if r.has_point(Vector2(p.x, p.z)):
+			return false
+	return true
+
+
+func _build_grass() -> void:
+	# Tufos de grama, flores e pedrinhas espalhados (MultiMesh: barato).
+	var g: Node3D = _group("Grass")
+	var blade: PrismMesh = PrismMesh.new()
+	blade.size = Vector3(0.16, 0.55, 0.03)
+	blade.material = _foliage_material(0.55, 0.07)
+	var xf: Array[Transform3D] = []
+	var cols: PackedColorArray = PackedColorArray()
+	var tones: Array[Color] = [Palette.GRASS, Palette.GRASS_DARK, Palette.GRASS_LIGHT, Palette.LEAF]
+	var tries: int = 0
+	while xf.size() < 9000 and tries < 30000:
+		tries += 1
+		# Mais grama perto do caminho do jogador, menos longe.
+		var p: Vector3 = Vector3(_rng.randf_range(-68, 68), 0, _rng.randf_range(-108, 38))
+		if absf(p.x) > 30.0 and _rng.randf() < 0.5:
+			continue
+		if not _grass_ok(p, 2.4):
+			continue
+		# Cada tufo = 3 folhas abertas em leque.
+		var tone: Color = tones[_rng.randi() % tones.size()]
+		var yaw: float = _rng.randf() * TAU
+		var hgt: float = _rng.randf_range(0.6, 1.3)
+		for k: int in 3:
+			var b: Basis = Basis.from_euler(Vector3(_rng.randf_range(-0.35, 0.35), yaw + k * 2.1, _rng.randf_range(-0.35, 0.35)))
+			b = b.scaled(Vector3(1, hgt, 1))
+			xf.append(Transform3D(b, p + Vector3(_rng.randf_range(-0.12, 0.12), 0.27 * hgt, _rng.randf_range(-0.12, 0.12))))
+			cols.append(tone.lerp(Color.WHITE, _rng.randf_range(0.0, 0.08)))
+	_multimesh(g, "Blades", blade, xf, cols)
+	# Flores pequenas (branco, amarelo, lilás e vermelho-suave).
+	var flower: SphereMesh = SphereMesh.new()
+	flower.radius = 0.09
+	flower.height = 0.12
+	flower.radial_segments = 8
+	flower.rings = 4
+	flower.material = _foliage_material(0.12, 0.05)
+	var fxf: Array[Transform3D] = []
+	var fcols: PackedColorArray = PackedColorArray()
+	var petals: Array[Color] = [Palette.FLOWER_WHITE, Palette.FLOWER_YELLOW, Palette.FLOWER_LILAC, Palette.FLOWER_RED]
+	for patch: int in 70:
+		var c: Vector3 = Vector3(_rng.randf_range(-60, 60), 0, _rng.randf_range(-100, 34))
+		var col: Color = petals[_rng.randi() % petals.size()]
+		for k: int in 14:
+			var p: Vector3 = c + Vector3(_rng.randf_range(-1.8, 1.8), 0, _rng.randf_range(-1.8, 1.8))
+			if not _grass_ok(p, 2.6):
+				continue
+			fxf.append(Transform3D(Basis.IDENTITY, p + Vector3(0, _rng.randf_range(0.18, 0.35), 0)))
+			fcols.append(col)
+	_multimesh(g, "Flowers", flower, fxf, fcols)
+
+
 func _build_road() -> void:
+	# A estrada em si é pintada pelo shader do chão; aqui ficam as pedrinhas da beira.
 	var g: Node3D = _group("Road")
+	var pebble: SphereMesh = SphereMesh.new()
+	pebble.radius = 0.5
+	pebble.height = 0.6
+	pebble.radial_segments = 8
+	pebble.rings = 4
+	pebble.material = Toon.material(Palette.STONE)
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = pebble
+	var xf: Array[Transform3D] = []
 	var z: float = PLAY_NEAR_Z
-	var step: float = 4.0
-	while z > PLAY_FAR_Z - 30.0:
-		var x0: float = _road_x(z)
-		var x1: float = _road_x(z - step)
-		var mid: Vector3 = Vector3((x0 + x1) * 0.5, 0.03, z - step * 0.5)
-		var yaw: float = atan2(x0 - x1, step)
-		_box(g, Vector3(4.2, 0.04, step + 0.6), mid, Palette.DIRT, Vector3(0, yaw, 0))
-		# Sulcos das carroças.
-		for side: float in [-0.9, 0.9]:
-			var off: Vector3 = Vector3(side, 0.025, 0).rotated(Vector3.UP, yaw)
-			_box(g, Vector3(0.35, 0.04, step + 0.6), mid + off, Palette.DIRT_DARK, Vector3(0, yaw, 0))
-		z -= step
+	while z > PLAY_FAR_Z - 20.0:
+		z -= _rng.randf_range(1.5, 4.0)
+		var side: float = -1.0 if _rng.randf() < 0.5 else 1.0
+		var p: Vector3 = Vector3(_road_x(z) + side * _rng.randf_range(2.2, 2.8), 0.02, z)
+		var s: float = _rng.randf_range(0.25, 0.6)
+		var b: Basis = Basis.from_euler(Vector3(0, _rng.randf() * TAU, 0)).scaled(Vector3(s * 1.3, s * 0.6, s))
+		xf.append(Transform3D(b, p))
+	mm.instance_count = xf.size()
+	for i: int in xf.size():
+		mm.set_instance_transform(i, xf[i])
+	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	mmi.name = "Pebbles"
+	mmi.multimesh = mm
+	g.add_child(mmi)
 
 
 # ---------------------------------------------------------------- vila
@@ -168,9 +280,11 @@ func _house(parent: Node3D, pos: Vector3, yaw: float, roof_color: Color, footpri
 	var w: float = footprint.x
 	var d: float = footprint.y
 	var wall_h: float = 3.6
+	var r: float = maxf(w, d) * 0.5 + 1.2
+	_no_grass.append(Rect2(pos.x - r, pos.z - r, r * 2.0, r * 2.0))
 	# Base de pedra e parede de reboco.
 	_box(h, Vector3(w + 0.2, 0.6, d + 0.2), Vector3(0, 0.3, 0), Palette.STONE_DARK)
-	_box(h, Vector3(w, wall_h, d), Vector3(0, 0.6 + wall_h * 0.5, 0), Palette.PLASTER, Vector3.ZERO, true)
+	_box(h, Vector3(w, wall_h, d), Vector3(0, 0.6 + wall_h * 0.5, 0), Palette.PLASTER)
 	# Vigas do enxaimel (frente e fundos: face Z; laterais: face X).
 	var top: float = 0.6 + wall_h
 	var t: float = 0.18
@@ -199,7 +313,7 @@ func _house(parent: Node3D, pos: Vector3, yaw: float, roof_color: Color, footpri
 	# Telhado de duas águas (cumeeira ao longo de X).
 	var roof: PrismMesh = PrismMesh.new()
 	roof.size = Vector3(d + 1.2, 2.8, w + 1.0)
-	_mesh(h, roof, Vector3(0, top + 1.4, 0), roof_color, Vector3(0, PI * 0.5, 0), true)
+	_mesh(h, roof, Vector3(0, top + 1.4, 0), roof_color, Vector3(0, PI * 0.5, 0))
 	# Chaminé.
 	_box(h, Vector3(0.7, 2.0, 0.7), Vector3(w * 0.28, top + 2.0, -d * 0.18), Palette.STONE)
 	# Colisão: corpo da casa + telhado aproximado.
@@ -213,7 +327,8 @@ func _cart(parent: Node3D, pos: Vector3, yaw: float) -> void:
 	c.position = pos
 	c.rotation.y = yaw
 	parent.add_child(c)
-	_box(c, Vector3(1.6, 0.5, 2.6), Vector3(0, 0.95, 0), Palette.WOOD, Vector3.ZERO, true)
+	_no_grass.append(Rect2(pos.x - 2.0, pos.z - 2.0, 4.0, 4.0))
+	_box(c, Vector3(1.6, 0.5, 2.6), Vector3(0, 0.95, 0), Palette.WOOD)
 	for sx: float in [-0.9, 0.9]:
 		var wheel: MeshInstance3D = _cylinder(c, 0.55, 0.55, 0.15, Vector3(sx, 0.55, 0.3), Palette.TIMBER)
 		wheel.rotation.z = PI * 0.5
@@ -231,30 +346,26 @@ func _build_field() -> void:
 	var soil: BoxMesh = BoxMesh.new()
 	soil.size = Vector3(size.x, 0.06, size.y)
 	_mesh(g, soil, origin + Vector3(0, 0.02, 0), Palette.DIRT_DARK)
-	# Trigo: um MultiMesh só (barato mesmo com milhares de hastes).
-	var stalk: BoxMesh = BoxMesh.new()
-	stalk.size = Vector3(0.12, 1.0, 0.12)
-	stalk.material = Toon.material(Palette.WHEAT)
-	var mm: MultiMesh = MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = stalk
+	_no_grass.append(Rect2(origin.x - size.x * 0.5 - 1.0, origin.z - size.y * 0.5 - 1.0, size.x + 2.0, size.y + 2.0))
+	# Trigo: um MultiMesh só (barato mesmo com milhares de hastes), com balanço do vento.
+	var stalk: PrismMesh = PrismMesh.new()
+	stalk.size = Vector3(0.14, 1.0, 0.05)
+	stalk.material = _foliage_material(1.0, 0.1)
+	var xf: Array[Transform3D] = []
+	var cols: PackedColorArray = PackedColorArray()
 	var rows: int = 40
 	var per_row: int = 60
-	mm.instance_count = rows * per_row
-	var i: int = 0
 	for r: int in rows:
 		for k: int in per_row:
 			var x: float = -size.x * 0.5 + (r + 0.5) * size.x / rows + _rng.randf_range(-0.1, 0.1)
 			var z: float = -size.y * 0.5 + (k + 0.5) * size.y / per_row + _rng.randf_range(-0.1, 0.1)
-			var hgt: float = _rng.randf_range(0.7, 1.1)
-			var basis: Basis = Basis.from_euler(Vector3(_rng.randf_range(-0.15, 0.15), _rng.randf() * TAU, _rng.randf_range(-0.15, 0.15)))
-			basis = basis.scaled(Vector3(1, hgt, 1))
-			mm.set_instance_transform(i, Transform3D(basis, origin + Vector3(x, hgt * 0.5, z)))
-			i += 1
-	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
-	mmi.name = "Wheat"
-	mmi.multimesh = mm
-	g.add_child(mmi)
+			var hgt: float = _rng.randf_range(0.8, 1.15)
+			for leaf: int in 2:
+				var basis: Basis = Basis.from_euler(Vector3(_rng.randf_range(-0.12, 0.12), _rng.randf() * TAU, _rng.randf_range(-0.12, 0.12)))
+				basis = basis.scaled(Vector3(1, hgt, 1))
+				xf.append(Transform3D(basis, origin + Vector3(x, hgt * 0.5, z)))
+				cols.append(Palette.WHEAT.lerp(Palette.WHEAT_DARK, _rng.randf_range(0.0, 0.5)))
+	_multimesh(g, "Wheat", stalk, xf, cols)
 	# Cerca em volta (com abertura do lado da estrada).
 	var hx: float = size.x * 0.5 + 0.8
 	var hz: float = size.y * 0.5 + 0.8
@@ -295,9 +406,16 @@ func _build_trees() -> void:
 		if absf(p.x) < 22.0 and p.z < -6.0 and p.z > -46.0:
 			continue  # casas
 		var s: float = _rng.randf_range(0.8, 1.3)
-		_cylinder(g, 0.25 * s, 0.35 * s, 2.4 * s, p + Vector3(0, 1.2 * s, 0), Palette.WOOD, 8)
-		_sphere(g, 1.6 * s, p + Vector3(0, 3.2 * s, 0), Palette.LEAF)
-		_sphere(g, 1.1 * s, p + Vector3(0.7 * s, 4.2 * s, 0.3 * s), Palette.GRASS)
+		var leaf: Color = Palette.LEAF.lerp(Palette.GRASS_LIGHT, _rng.randf_range(0.0, 0.4))
+		var trunk: MeshInstance3D = _cylinder(g, 0.2 * s, 0.38 * s, 2.8 * s, p + Vector3(0, 1.4 * s, 0), Palette.WOOD, 10)
+		trunk.rotation.z = _rng.randf_range(-0.06, 0.06)
+		# Copa feita de várias bolas sobrepostas (forma de nuvem, mais viva).
+		_sphere(g, 1.7 * s, p + Vector3(0, 3.4 * s, 0), leaf.darkened(0.12))
+		for k: int in 5:
+			var a: float = k * TAU / 5.0 + _rng.randf() * 0.5
+			var off: Vector3 = Vector3(cos(a) * 1.15, _rng.randf_range(0.0, 0.9), sin(a) * 1.15) * s
+			_sphere(g, _rng.randf_range(0.85, 1.15) * s, p + Vector3(0, 3.5 * s, 0) + off, leaf)
+		_sphere(g, 1.1 * s, p + Vector3(0.1, 4.7 * s, 0.1), leaf.lightened(0.08))
 		_solid_cylinder(g, 0.4 * s, 3.0 * s, p + Vector3(0, 1.5 * s, 0))
 		placed += 1
 
@@ -333,9 +451,9 @@ func _build_castle() -> void:
 	var half: float = 16.0
 	# Muralhas.
 	for side: Vector3 in [Vector3(0, 0, half), Vector3(0, 0, -half)]:
-		_box(c, Vector3(half * 2.0, wall_h, 2.0), side + Vector3(0, base_y + wall_h * 0.5, 0), Palette.STONE, Vector3.ZERO, true)
+		_box(c, Vector3(half * 2.0, wall_h, 2.0), side + Vector3(0, base_y + wall_h * 0.5, 0), Palette.STONE)
 	for side: Vector3 in [Vector3(half, 0, 0), Vector3(-half, 0, 0)]:
-		_box(c, Vector3(2.0, wall_h, half * 2.0), side + Vector3(0, base_y + wall_h * 0.5, 0), Palette.STONE, Vector3.ZERO, true)
+		_box(c, Vector3(2.0, wall_h, half * 2.0), side + Vector3(0, base_y + wall_h * 0.5, 0), Palette.STONE)
 	# Ameias na muralha da frente.
 	for k: int in 11:
 		_box(c, Vector3(1.2, 1.2, 2.2), Vector3(-half + 1.5 + k * 2.9, base_y + wall_h + 0.6, half), Palette.STONE)

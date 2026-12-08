@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## Personagem placeholder do M1: anda, corre, agacha e dá um pulo baixo.
+## Personagem jogável (Murilo, ver PlayerModel): anda, corre, agacha e dá um pulo baixo.
 ## O movimento é relativo à câmera; só o modelo gira, o corpo físico não.
 
 const WALK_SPEED: float = 3.2
@@ -19,7 +19,6 @@ var crouching: bool = false
 var sprinting: bool = false
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-var _walk_phase: float = 0.0
 
 @onready var _shape: CollisionShape3D = $CollisionShape3D
 @onready var _model: PlayerModel = $Model
@@ -98,5 +97,4 @@ func _physics_process(delta: float) -> void:
 	if flat_speed > 0.2:
 		var want: float = atan2(horizontal.x, horizontal.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, want, 1.0 - exp(-TURN_SPEED * delta))
-	_walk_phase += delta * flat_speed * 2.2
-	_model.animate(delta, _walk_phase, flat_speed / RUN_SPEED, is_on_floor())
+	_model.animate(delta, flat_speed, is_on_floor())
