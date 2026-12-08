@@ -2,6 +2,9 @@ extends SceneTree
 ## Prints de perto do personagem (frente, lado, costas e andando). Uso:
 ##   Godot.exe --path godot -s res://tools/character_shot.gd -- <pasta_saida>
 
+var _failed: bool = false
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -49,7 +52,7 @@ func _run() -> void:
 	await _side_shot(player, model, cam, out_dir.path_join("char_correndo.png"))
 	Input.action_release(&"sprint")
 	Input.action_release(&"move_back")
-	quit(0)
+	quit(1 if _failed else 0)
 
 
 func _side_shot(player: Player, model: Node3D, cam: Camera3D, path: String) -> void:
@@ -64,4 +67,8 @@ func _side_shot(player: Player, model: Node3D, cam: Camera3D, path: String) -> v
 
 func _save(path: String) -> void:
 	var err: Error = root.get_viewport().get_texture().get_image().save_png(path)
-	print("Salvo: " if err == OK else "ERRO ao salvar: ", path)
+	if err != OK:
+		printerr("Falhou ao salvar %s (erro %d)" % [path, err])
+		_failed = true
+		return
+	print("Salvo: ", path)

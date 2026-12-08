@@ -60,6 +60,15 @@ func test_animations_follow_speed() -> void:
 	check(model.anim_tree.get(&"parameters/speed/scale") > 1.0, "agachado andando acelera a animação")
 
 
+func test_jump_clip_restarts_on_takeoff() -> void:
+	var player: Player = _spawn(PLAYER) as Player
+	var model: PlayerModel = player.get_node(^"Model")
+	model.animate(0.016, 0.0, true)
+	model.animate(0.016, 0.0, false)
+	check(is_equal_approx(model.anim_tree.get(&"parameters/air_seek/seek_request"), 0.0),
+			"ao sair do chão o pulo deveria voltar ao começo")
+
+
 func test_animation_keeps_body_proportions() -> void:
 	# Só a pélvis pode ter trilha de posição; nenhuma trilha de escala.
 	var player: Player = _spawn(PLAYER) as Player

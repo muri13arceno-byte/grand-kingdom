@@ -5,9 +5,9 @@ shader_type spatial;
 
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
-uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
-uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 
 uniform float line_px : hint_range(0.5, 4.0) = 1.2;
 uniform float depth_threshold : hint_range(0.0, 1.0) = 0.06;

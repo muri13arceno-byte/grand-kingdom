@@ -32,6 +32,7 @@ var anim_tree: AnimationTree
 var _crouch_amount: float = 0.0
 var _crouch_target: float = 0.0
 var _air_amount: float = 0.0
+var _was_grounded: bool = true
 
 
 func _ready() -> void:
@@ -262,12 +263,14 @@ func _setup_animation(body_root: Node3D) -> void:
 	tree_root.add_node(&"crouch", crouch)
 	tree_root.add_node(&"crouch_mix", AnimationNodeBlend2.new())
 	tree_root.add_node(&"air", _clip("Jump"))
+	tree_root.add_node(&"air_seek", AnimationNodeTimeSeek.new())
 	tree_root.add_node(&"air_mix", AnimationNodeBlend2.new())
 	tree_root.add_node(&"speed", AnimationNodeTimeScale.new())
 	tree_root.connect_node(&"crouch_mix", 0, &"loco")
 	tree_root.connect_node(&"crouch_mix", 1, &"crouch")
 	tree_root.connect_node(&"air_mix", 0, &"crouch_mix")
-	tree_root.connect_node(&"air_mix", 1, &"air")
+	tree_root.connect_node(&"air_seek", 0, &"air")
+	tree_root.connect_node(&"air_mix", 1, &"air_seek")
 	tree_root.connect_node(&"speed", 0, &"air_mix")
 	tree_root.connect_node(&"output", 0, &"speed")
 
@@ -294,6 +297,10 @@ func set_crouch(value: bool) -> void:
 func animate(delta: float, speed: float, grounded: bool) -> void:
 	_crouch_amount = move_toward(_crouch_amount, _crouch_target, delta * 6.0)
 	_air_amount = move_toward(_air_amount, 0.0 if grounded else 1.0, delta * 8.0)
+	# Cada pulo começa o clipe do zero (ele não repete sozinho).
+	if _was_grounded and not grounded:
+		anim_tree.set(&"parameters/air_seek/seek_request", 0.0)
+	_was_grounded = grounded
 	anim_tree.set(&"parameters/loco/blend_position", clampf(speed, 0.0, SPRINT_NATIVE))
 	anim_tree.set(&"parameters/crouch/blend_position", clampf(speed, 0.0, CROUCH_NATIVE))
 	anim_tree.set(&"parameters/crouch_mix/blend_amount", _crouch_amount)
