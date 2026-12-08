@@ -56,7 +56,7 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Barba por fazer pintada na pele (cor de vértice), barba cheia com malha própria.
 
 ## 2026-12-08 — M3 Primeiro sangue
-- **Escolhas do usuário (1A, 2B, 3B, 4A):** direção do golpe pelo movimento do mouse (analógico direito no duelo); **bloqueio automático** (segurar o botão defende qualquer lado; o Dagan continua bloqueando por lado, com chance de errar); duelo com o Dagan em **uma rodada só**, até alguém cair, com espada de madeira; perder não acaba o jogo, mas ele lembra; sem escudo no M3 (entra com o equipamento no M4).
+- **Escolhas do usuário (1A, 2A, 3A, 4A, confirmadas em 2026-12-08):** direção do golpe pelo movimento do mouse (analógico direito no duelo); bloqueio manual e direcional; duelo com o Dagan em melhor de 3 rodadas com espada de madeira, perder não acaba o jogo mas ele lembra; sem escudo no M3 (entra com o equipamento no M4).
 - **Decidido por Claude (pode mudar):**
   - Direção = lado de onde o golpe sai, visto por quem ataca; quem defende bloqueia o lado espelhado (golpe da esquerda chega pela direita). A mira mostra em vermelho por onde vem o golpe.
   - Aparar: bloqueio levantado (ou trocado de lado) até 0,22 s antes do golpe chegar (+0,1 s com Esgrima 100). Quem é aparado fica aberto 0,85 s.

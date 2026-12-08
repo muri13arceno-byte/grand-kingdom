@@ -147,19 +147,6 @@ func test_wrong_block_side_gets_hit() -> void:
 	check(p[1].health < p[1].max_health, "bloqueio do lado errado leva o golpe")
 
 
-func test_auto_block_covers_every_side() -> void:
-	var p: Array[Fighter] = _pair()
-	p[1].auto_block = true
-	p[1].start_block(D.UP)  # lado "errado", mas o bloqueio é automático
-	_run(p, 0.5)
-	_swing(p[0], D.LEFT)
-	_run(p, 0.6)
-	check_eq(p[1].health, p[1].max_health, "bloqueio automático segura qualquer lado:")
-	var player: Player = (load(PLAYER) as PackedScene).instantiate()
-	check(player.get_node(^"Fighter").get(&"auto_block"), "o jogador usa bloqueio automático")
-	player.free()
-
-
 func test_timed_block_parries_and_opens_attacker() -> void:
 	var p: Array[Fighter] = _pair()
 	_swing(p[0], D.UP)
@@ -303,8 +290,8 @@ func test_duel_with_dagan_runs_and_is_remembered() -> void:
 		await tree.physics_frame
 	check(yard.phase in [TrainingYard.Phase.FIGHT, TrainingYard.Phase.ROUND_END], "depois da fala, luta (fase %d)" % yard.phase)
 	check(hits.size() > 0, "o Dagan ataca sozinho")
-	# Dagan cai uma vez: o jogador vence (uma rodada só).
-	for r: int in TrainingYard.ROUNDS_TO_WIN:
+	# Dagan cai duas vezes: o jogador vence.
+	for r: int in 2:
 		while yard.phase != TrainingYard.Phase.FIGHT:
 			await tree.physics_frame
 		check(not player.frozen, "jogador solto na luta")
@@ -314,7 +301,7 @@ func test_duel_with_dagan_runs_and_is_remembered() -> void:
 		if yard.phase == TrainingYard.Phase.OUTRO:
 			break
 		await tree.physics_frame
-	check_eq(yard.phase, TrainingYard.Phase.OUTRO, "a queda do Dagan encerra o duelo:")
+	check_eq(yard.phase, TrainingYard.Phase.OUTRO, "duas quedas do Dagan encerram o duelo:")
 	check_eq(GameState.get_flag(&"dagan_duelo"), "venceu", "o Dagan lembra o resultado:")
 	check_eq(GameState.get_flag(&"dagan_duelos"), 1, "conta os duelos:")
 	check(player.lock_target == null, "a câmera solta no fim")
