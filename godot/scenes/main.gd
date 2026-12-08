@@ -54,6 +54,8 @@ func set_menu_open(open: bool) -> void:
 	_pause.visible = open
 	GameState.set_paused(open)
 	_pause_status.text = ""
+	# A confirmação de substituir só vale enquanto o aviso está na tela.
+	_confirm_slot = ""
 	if open:
 		autosave()
 		_refresh_slots()
@@ -79,9 +81,16 @@ func save_to(slot: String) -> Error:
 
 
 ## Ponto de autosave: abrir o menu, voltar ao título e a cada 5 minutos de jogo.
+## Se o automático for de uma versão mais nova do jogo, ele não é substituído:
+## o menu avisa para salvar num espaço.
 func autosave() -> Error:
 	GameState.player_position = _player.global_position
-	return SaveSystem.autosave()
+	var err: Error = SaveSystem.autosave()
+	if err == ERR_ALREADY_EXISTS:
+		_pause_status.text = "O save automático é de uma versão mais nova do jogo e não foi substituído. Salve num espaço."
+	elif err != OK:
+		_pause_status.text = "O save automático falhou (erro %d). Salve num espaço." % err
+	return err
 
 
 func _back_to_title() -> void:

@@ -333,6 +333,7 @@ func _refresh_step() -> void:
 	_title.text = info["title"]
 	_subtitle.text = info["subtitle"]
 	_errors.text = ""
+	_confirm_slot = ""
 	_back.disabled = step == 0
 	_next.text = "Começar a jornada" if step == LAST_STEP else "Próximo"
 	_random.text = "Tudo aleatório" if step == LAST_STEP else "Aleatório"
@@ -576,7 +577,10 @@ func _build_summary() -> void:
 		b.tooltip_text = "Vai substituir o save deste espaço" if slot_info["exists"] else ""
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.button_pressed = slot == chosen_slot
-		b.pressed.connect(func() -> void: chosen_slot = slot)
+		b.pressed.connect(func() -> void:
+			chosen_slot = slot
+			_confirm_slot = ""
+			_errors.text = "")
 		slots.add_child(b)
 
 
