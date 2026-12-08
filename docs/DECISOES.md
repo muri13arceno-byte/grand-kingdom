@@ -1,0 +1,22 @@
+# Decisões
+
+## 2026-12-08 — Respostas das 20 perguntas
+Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
+- **Tom:** sério, seinen, sem censura (resposta livre do usuário).
+- **Combate:** direcional em 4 direções (em vez de híbrido).
+- **Batalhas:** depende da cena; lutas pequenas até ~20, guerras com 100+.
+- **Desmembramento:** adiado por pedido do usuário (2026-12-08); pode voltar num marco futuro.
+- **Arte:** só CC0, sem modelagem no Blender.
+
+## Técnicas (decididas por Claude)
+- GDScript tipado, sinais via autoload `EventBus`, estado global em `GameState`.
+- Dados em Resources `.tres` (itens, tropas, facções, missões, personagens).
+- Renderer Forward+.
+
+## 2026-12-08 — M0 Fundação (técnicas)
+- Física 3D: **Jolt** (padrão do Godot 4.6+).
+- Input map: `move_*`, `look_*`, `sprint`, `jump`, `interact`, `attack`, `block`, `camera_toggle` (V), `pause` (Esc), com teclado/mouse e controle.
+- Testes: `godot/tests/unit/test_*.gd` estendem `TestCase`; `tools/run_tests.ps1` roda tudo headless e falha também em `SCRIPT ERROR`.
+- Arquivos `.uid` do Godot vão para o git (recomendação do Godot 4.4+).
+- `PROMPT-GRAND-KINGDOM.md` fica **fora do git** por enquanto (brief pessoal; a lore já está em `docs/lore/`). Pendente confirmação do usuário.
+- Identidade git local: nome `murilao`, e-mail noreply do GitHub (não expõe o e-mail pessoal).

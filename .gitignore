@@ -1,0 +1,28 @@
+# Godot 4
+.godot/
+godot/.godot/
+*.translation
+export_presets.cfg
+.import/
+*.tmp
+
+# Builds
+build/
+exports/
+
+# Arte pesada fora do git
+art/source/*.blend
+art/source/*.blend1
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude local
+.claude/settings.local.json
+
+# Brief pessoal (provisório, ver DECISOES)
+PROMPT-GRAND-KINGDOM.md
