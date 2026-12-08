@@ -45,8 +45,8 @@ Você chega ao **Pátio das Levas, em Aldermarch (Valdória)**, como ninguém. C
 |---|---|---|
 | Movimento e câmera | andar, correr, agachar, interagir; câmera alternável com colisão | M1 |
 | Shader toon e cena de estilo | cel shading em degraus, névoa de distância | M1 |
-| Criação de personagem | 11 etapas, prévia 3D, ficha em pergaminho → `CharacterSheet.tres` | M2 |
-| Save/Load | slots, autosave, versão com migração | M2 |
+| Criação de personagem | 11 etapas, prévia 3D, ficha em pergaminho → `CharacterSheet` | M2 |
+| Save/Load | 3 slots + autosave em JSON, versão com migração | M2 |
 | Combate a pé | 4 direções, bloqueio, aparar, chute, stamina, dano por tipo (corte/perfuração/impacto) | M3 |
 | Ferimentos | sangramento, ossos, infecção, cicatrizes permanentes, curandeiros | M4 |
 | Habilidades por uso | Esgrima, Montaria, Arco, Liderança, Fala, Comércio, Medicina, Furtividade | M3 |

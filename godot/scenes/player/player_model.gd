@@ -1,13 +1,26 @@
 class_name PlayerModel
 extends Node3D
-## Murilo Corvaz, o protagonista padrão (ficha em docs/lore/ficha-murilo-corvaz.md).
-## Corpo base e animações CC0 da Quaternius (docs/LICENCAS.md); o visual é do jogo:
-## roupas geradas por código (ClothBuilder), cores lisas com luz toon,
-## cabeça e mãos um pouco maiores (docs/ARTE.md).
+## Corpo do personagem do jogador, montado a partir da ficha (CharacterSheet).
+## Sem ficha, usa o Murilo Corvaz (docs/lore/ficha-murilo-corvaz.md).
+## Corpo base, cabelos e animações CC0 da Quaternius (docs/LICENCAS.md); o visual
+## é do jogo: roupas geradas por código (ClothBuilder), rosto ajustado por
+## deformação, cores lisas com luz toon, cabeça e mãos maiores (docs/ARTE.md).
 ## O modelo olha para +Z local (o Player gira este nó).
 
-const BODY_SCENE: PackedScene = preload("res://assets/characters/base/Superhero_Male_FullBody.gltf")
-const HAIR_SCENE: PackedScene = preload("res://assets/characters/base/Hair_SimpleParted.gltf")
+const BODY_SCENES: Dictionary[StringName, PackedScene] = {
+	&"masculino": preload("res://assets/characters/base/Superhero_Male_FullBody.gltf"),
+	&"feminino": preload("res://assets/characters/base/Superhero_Female_FullBody.gltf"),
+}
+const BODY_MESH: Dictionary[StringName, String] = {&"masculino": "SuperHero_Male", &"feminino": "Superhero_Female"}
+## Posição do osso da cabeça (descanso) em cada corpo base, medida nos glTF.
+## Cabelo modelado para um corpo vai para o outro deslocado por essa diferença.
+const MODEL_HEAD: Dictionary[StringName, Vector3] = {
+	&"masculino": Vector3(0.0, 1.5998, -0.0174),
+	&"feminino": Vector3(0.0, 1.5496, -0.0109),
+}
+## Altura do corpo base (m) sem a cabeça maior, para escalar até a altura da ficha.
+const BASE_HEIGHT: Dictionary[StringName, float] = {&"masculino": 1.82, &"feminino": 1.775}
+const HAIR_DIR: String = "res://assets/characters/base/%s.gltf"
 const ANIM_PATH: String = "res://assets/animations/UAL1_Standard.glb"
 const CHAR_SHADER: Shader = preload("res://shaders/character.gdshader")
 
@@ -24,8 +37,18 @@ const ONE_SHOT: Array[String] = ["Jump"]
 const HEAD_SCALE: float = 1.16
 const HAND_SCALE: float = 1.12
 
-static var _library: AnimationLibrary
+## Afinamento por osso do porte "magro" (o corpo base é de herói musculoso).
+const SLIM_THIN: Dictionary[String, float] = {"spine_01": 0.84, "spine_02": 0.8, "spine_03": 0.8, "pelvis": 0.9,
+		"neck_01": 0.85, "clavicle_l": 0.75, "clavicle_r": 0.75, "upperarm_l": 0.72, "upperarm_r": 0.72,
+		"lowerarm_l": 0.8, "lowerarm_r": 0.8, "thigh_l": 0.84, "thigh_r": 0.84, "calf_l": 0.86, "calf_r": 0.86}
+## Quanto do afinamento "magro" fica em cada porte (1 = todo, 0 = corpo base).
+const BUILD_SLIM: Dictionary[StringName, float] = {&"magro": 1.0, &"medio": 0.6, &"forte": 0.2, &"atarracado": 0.1}
 
+## Animações adaptadas a cada corpo (lidas uma vez só por corpo).
+static var _libraries: Dictionary[StringName, AnimationLibrary] = {}
+
+## Ficha usada. Troque com apply_sheet() para remontar o corpo.
+var sheet: CharacterSheet
 var skeleton: Skeleton3D
 var anim_tree: AnimationTree
 
@@ -36,15 +59,41 @@ var _was_grounded: bool = true
 
 
 func _ready() -> void:
-	var body_root: Node3D = BODY_SCENE.instantiate()
+	if sheet == null:
+		# Sem referência direta ao autoload: o modelo também roda em ferramentas (-s).
+		var state: Node = get_node_or_null(^"/root/GameState")
+		var current: Variant = state.get(&"sheet") if state != null else null
+		sheet = current if current is CharacterSheet else CharacterOptions.murilo()
+	_build()
+
+
+## Remonta o corpo com outra ficha (prévia da criação de personagem).
+func apply_sheet(new_sheet: CharacterSheet) -> void:
+	sheet = new_sheet.copy()
+	if not is_inside_tree():
+		return
+	var old: Node = get_node_or_null(^"Body")
+	if old != null:
+		remove_child(old)
+		old.free()
+	skeleton = null
+	anim_tree = null
+	_build()
+
+
+func _build() -> void:
+	var sex: StringName = &"feminino" if sheet.is_female() else &"masculino"
+	var body_root: Node3D = BODY_SCENES[sex].instantiate()
 	body_root.name = "Body"
 	add_child(body_root)
 	skeleton = body_root.get_node(^"Armature/Skeleton3D")
-	var body_mesh: MeshInstance3D = skeleton.get_node(^"SuperHero_Male")
-	_dress(body_mesh)
-	_add_hair()
+	_dress(skeleton.get_node(NodePath(BODY_MESH[sex])))
 	_set_proportions()
-	_setup_animation(body_root)
+	var s: float = CharacterOptions.height_m(sheet) / BASE_HEIGHT[sex]
+	body_root.scale = Vector3(s, s, s)
+	if sheet.build == &"atarracado":
+		body_root.scale *= Vector3(1.06, 1.0, 1.06)
+	_setup_animation(body_root, sex)
 
 
 # ---------------------------------------------------------------- visual
@@ -61,87 +110,249 @@ static func material(color: Color, shadow: Color = Palette.SHADOW_TINT, spec: fl
 	return mat
 
 
+## Jovem (até ~25 anos): 1 aos 15, 0 aos 25. Deixa o rosto mais novo.
+func _youth() -> float:
+	return clampf((25.0 - sheet.age) / 10.0, 0.0, 1.0)
+
+
+func _skin_color() -> Color:
+	return CharacterOptions.color_of(&"skin", sheet.skin)
+
+
+## Cor do cabelo, ficando grisalho depois dos 40.
+func _hair_color() -> Color:
+	var c: Color = CharacterOptions.color_of(&"hair_color", sheet.hair_color)
+	var grey: float = clampf((sheet.age - 40.0) / 20.0, 0.0, 0.6)
+	return c.lerp(Color("#9A9894"), grey)
+
+
+func _outfit(part: String) -> Color:
+	var outfit: Dictionary = Palette.OUTFITS.get(sheet.social_class, Palette.OUTFITS[&"campones"])
+	return outfit[part]
+
+
 func _dress(body_mesh: MeshInstance3D) -> void:
 	# Pele lisa (sem textura: rosto limpo), sombra quente em vez de lilás.
-	body_mesh.material_override = material(Palette.SKIN, Palette.SKIN_SHADOW)
+	body_mesh.material_override = material(_skin_color(), Palette.SKIN_SHADOW)
 	var eyes: MeshInstance3D = skeleton.get_node(^"Eyes")
 	var eye_tex: Texture2D = (eyes.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture
 	var eye_mat: ShaderMaterial = material(Color.WHITE, Palette.SKIN_SHADOW, 1.6, eye_tex)
 	eye_mat.set_shader_parameter(&"spec_gloss", 160.0)
+	eye_mat.set_shader_parameter(&"iris_color", CharacterOptions.color_of(&"eye_color", sheet.eye_color))
+	eye_mat.set_shader_parameter(&"iris_strength", 1.0)
 	eyes.material_override = eye_mat
 	var brows: MeshInstance3D = skeleton.get_node(^"Eyebrows")
-	brows.material_override = material(Palette.BROWS)
+	var hair: Color = _hair_color()
+	brows.material_override = material(Palette.BROWS if hair.get_luminance() < 0.2 else hair.darkened(0.15))
 
 	var body: ClothBuilder.Body = ClothBuilder.Body.new(body_mesh, skeleton)
-	# O corpo base é de herói musculoso; Murilo tem 16 anos e é magro de fome.
-	body.slim({"spine_01": 0.84, "spine_02": 0.8, "spine_03": 0.8, "pelvis": 0.9, "neck_01": 0.85,
-			"clavicle_l": 0.75, "clavicle_r": 0.75, "upperarm_l": 0.72, "upperarm_r": 0.72,
-			"lowerarm_l": 0.8, "lowerarm_r": 0.8, "thigh_l": 0.84, "thigh_r": 0.84,
-			"calf_l": 0.86, "calf_r": 0.86})
-	_youthen_face(body, eyes, brows)
+	var slim: Dictionary[String, float] = {}
+	var amount: float = BUILD_SLIM.get(sheet.build, 1.0)
+	if sheet.is_female():
+		amount *= 0.55  # o corpo base feminino já é mais fino
+	for bone: String in SLIM_THIN:
+		slim[bone] = lerpf(1.0, SLIM_THIN[bone], amount)
+	body.slim(slim)
+	var face: Dictionary = _shape_face(body, eyes, brows)
+	_paint_skin(body, face)
+	_dress_clothes(body)
+	_add_marks(body, face)
+	var style: Dictionary = CharacterOptions.find(&"hair_style", sheet.hair_style)
+	_add_hair_piece(_hair_model(), _hair_model_for(), "Hair", hair, float(style.get("spec", 0.0)))
+	if sheet.beard == &"cheia" and not sheet.is_female():
+		_add_hair_piece("Hair_Beard", &"masculino", "Beard", hair)
+
+
+func _dress_clothes(body: ClothBuilder.Body) -> void:
+	# Alturas relativas a pélvis e pescoço: servem para os dois corpos base.
+	var pel: float = body.rest_pos("pelvis").y
+	var neck: float = body.rest_pos("neck_01").y
 	var cloth: Dictionary[String, Vector2] = {}
 	# Calça de pano grosso: da metade de cima da coxa (já dentro da túnica) até o tornozelo.
 	cloth = {"thigh_l": Vector2(0.3, 1), "thigh_r": Vector2(0.3, 1), "calf_l": Vector2(0, 0.8), "calf_r": Vector2(0, 0.8)}
 	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth), 0.012),
-			"Pants", material(Palette.PANTS))
+			"Pants", material(_outfit("pants")))
 	# Botas de couro gastas (por cima da calça).
 	cloth = {"foot_l": Vector2(0, 1), "foot_r": Vector2(0, 1), "ball_l": Vector2(0, 1), "ball_r": Vector2(0, 1),
 			"calf_l": Vector2(0.62, 1), "calf_r": Vector2(0.62, 1)}
 	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth), 0.024),
-			"Boots", material(Palette.BOOTS, Palette.SHADOW_TINT, 0.25))
-	# Túnica de lã crua marrom, mangas até o punho, remendos nos cotovelos.
+			"Boots", material(_outfit("boots"), Palette.SHADOW_TINT, 0.25))
+	# Túnica, mangas até o punho, remendos nos cotovelos.
 	cloth = {"pelvis": Vector2(0, 1), "spine_01": Vector2(0, 1), "spine_02": Vector2(0, 1), "spine_03": Vector2(0, 1),
 			"clavicle_l": Vector2(0, 1), "clavicle_r": Vector2(0, 1),
 			"upperarm_l": Vector2(0, 1), "upperarm_r": Vector2(0, 1),
 			"lowerarm_l": Vector2(0, 0.82), "lowerarm_r": Vector2(0, 0.82)}
 	var patch: Callable = _elbow_patch.bind(body)
-	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth, Vector2(0.9, INF)), 0.022, patch),
-			"Tunic", material(Palette.TUNIC))
-	ClothBuilder.attach(body, ClothBuilder.skirt(body, 0.99, 0.62, 1.38, 0.04, 0.0, 1.0), "TunicHem", material(Palette.TUNIC))
+	var tunic: Color = _outfit("tunic")
+	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth, Vector2(pel - 0.049, INF)), 0.022, patch),
+			"Tunic", material(tunic))
+	ClothBuilder.attach(body, ClothBuilder.skirt(body, pel + 0.041, pel - 0.329, 1.38, 0.04, 0.0, 1.0), "TunicHem",
+			material(tunic))
 	# Quadril e alto da coxa ficam escondidos debaixo da barra da túnica:
 	# tirá-los do corpo impede que pele ou calça atravessem a túnica ao andar.
 	cloth = {"pelvis": Vector2(0, 1), "thigh_l": Vector2(0, 0.42), "thigh_r": Vector2(0, 0.42)}
-	body.hide_under(ClothBuilder.Region.new(cloth, Vector2(-INF, 0.97)))
-	# Corda amarrando a cintura (anel liso, arredondado).
-	ClothBuilder.attach(body, ClothBuilder.skirt(body, 1.0, 0.965, 1.0, 0.05, 0.012, 0.0), "Rope",
-			material(Palette.ROPE, Palette.SHADOW_TINT, 0.2))
-	# Capuz de lã cinza caído nas costas: gola fina atrás do pescoço + saco do capuz.
+	body.hide_under(ClothBuilder.Region.new(cloth, Vector2(-INF, pel + 0.021)))
+	# Corda (ou cinto) amarrando a cintura (anel liso, arredondado).
+	ClothBuilder.attach(body, ClothBuilder.skirt(body, pel + 0.051, pel + 0.016, 1.0, 0.05, 0.012, 0.0), "Rope",
+			material(_outfit("rope"), Palette.SHADOW_TINT, 0.2))
+	# Capuz de lã caído nas costas: gola fina atrás do pescoço + saco do capuz.
 	cloth = {"spine_03": Vector2(0, 1), "neck_01": Vector2(0, 0.45)}
 	var neck_z: float = body.rest_pos("neck_01").z
-	var region: ClothBuilder.Region = ClothBuilder.Region.new(cloth, Vector2(1.45, INF))
+	var region: ClothBuilder.Region = ClothBuilder.Region.new(cloth, Vector2(neck - 0.07, INF))
 	region.z_max = neck_z + 0.02
-	ClothBuilder.attach(body, ClothBuilder.shell(body, region, 0.035), "HoodCollar", material(Palette.HOOD))
-	var back: Vector4 = ClothBuilder.cross_section(body, 1.42, 0.25)
-	ClothBuilder.attach(body, ClothBuilder.blob(body, "spine_03", Vector3(0, 1.41, back.w - 0.05),
-			Vector3(0.14, 0.12, 0.06), Basis(Vector3.RIGHT, 0.35)), "HoodBack", material(Palette.HOOD))
+	var hood: Color = _outfit("hood")
+	ClothBuilder.attach(body, ClothBuilder.shell(body, region, 0.035), "HoodCollar", material(hood))
+	var back: Vector4 = ClothBuilder.cross_section(body, neck - 0.1, 0.25)
+	ClothBuilder.attach(body, ClothBuilder.blob(body, "spine_03", Vector3(0, neck - 0.11, back.w - 0.05),
+			Vector3(0.14, 0.12, 0.06), Basis(Vector3.RIGHT, 0.35)), "HoodBack", material(hood))
 	# Cobertor enrolado atravessado nas costas, preso com duas tiras.
 	var roll_basis: Basis = Basis(Vector3.FORWARD, deg_to_rad(-60.0)) * Basis(Vector3.FORWARD, PI * 0.5)
-	var mid: Vector4 = ClothBuilder.cross_section(body, 1.2, 0.25)
-	var roll_center: Vector3 = Vector3(0.0, 1.18, mid.w - 0.095)
+	var mid: Vector4 = ClothBuilder.cross_section(body, neck - 0.32, 0.25)
+	var roll_center: Vector3 = Vector3(0.0, neck - 0.34, mid.w - 0.095)
 	ClothBuilder.attach(body, ClothBuilder.blob(body, "spine_02", roll_center,
-			Vector3(0.095, 0.27, 0.095), roll_basis), "BlanketRoll", material(Palette.BLANKET))
+			Vector3(0.095, 0.27, 0.095), roll_basis), "BlanketRoll", material(_outfit("blanket")))
 	for side: float in [-0.6, 0.6]:
 		var tie: Vector3 = roll_center + roll_basis * Vector3(0, 0.27 * side, 0)
 		ClothBuilder.attach(body, ClothBuilder.blob(body, "spine_02", tie, Vector3(0.105, 0.022, 0.105), roll_basis),
-				"BlanketTie", material(Palette.ROPE))
+				"BlanketTie", material(_outfit("rope")))
 
 
-## Rosto mais jovem (16 anos): queixo e mandíbula mais estreitos e curtos,
-## olhos um pouco maiores e sobrancelhas mais finas. Mexe só perto da cabeça.
-func _youthen_face(body: ClothBuilder.Body, eyes: MeshInstance3D, brows: MeshInstance3D) -> void:
+## Rosto: idade, formato, nariz, boca e orelhas por deformação (só perto da
+## cabeça), e olhos/sobrancelhas por escala. Retorna pontos de referência
+## (nariz, boca, olhos) para as marcas e a barba por fazer.
+func _shape_face(body: ClothBuilder.Body, eyes: MeshInstance3D, brows: MeshInstance3D) -> Dictionary:
 	var head_y: float = body.rest_pos("Head").y
-	var mouth_y: float = head_y + 0.07
+	var verts: PackedVector3Array = body.arrays[Mesh.ARRAY_VERTEX]
+	var head: int = skeleton.find_bone("Head")
+	var nose: Vector3 = Vector3(0.0, head_y + 0.06, -INF)
+	var ear_x: float = 0.0
+	var ear_y: float = head_y + 0.1
+	for v: int in verts.size():
+		var p: Vector3 = verts[v]
+		if p.y < head_y - 0.02:
+			continue
+		if absf(p.x) < 0.015 and p.z > nose.z and body.weight_of(v, head) > 0.5:
+			nose = p
+		if p.y > head_y and p.x > ear_x and body.weight_of(v, head) > 0.5:
+			ear_x = p.x
+			ear_y = p.y
+	var mouth: Vector3 = Vector3(0.0, nose.y - 0.045, nose.z - 0.02)
+	var young: float = _youth()
+	var jaw_top: float = head_y + 0.1
+	var shape: StringName = sheet.face_shape
+	var nw: float = sheet.nose_width
+	var nl: float = sheet.nose_length
+	var mw: float = sheet.mouth_width
+	var ear_k: float = sheet.ear_size
+	var ear_cx: float = ear_x - 0.02
 	body.deform(func(p: Vector3, w: float) -> Vector3:
 		if w <= 0.0:
 			return p
-		var jaw: float = smoothstep(mouth_y + 0.03, head_y - 0.02, p.y) * w
 		var q: Vector3 = p
-		q.x *= 1.0 - 0.14 * jaw
-		q.y += (mouth_y + 0.03 - p.y) * 0.1 * jaw
-		q.z = lerpf(p.z, p.z - 0.008, jaw)
+		# Parte de baixo do rosto (mandíbula e queixo).
+		var jaw: float = smoothstep(jaw_top, head_y - 0.02, p.y) * w
+		# Jovem: queixo e mandíbula mais estreitos e curtos.
+		q.x *= 1.0 - 0.14 * jaw * young
+		q.y += (jaw_top - p.y) * 0.1 * jaw * young
+		q.z = lerpf(q.z, q.z - 0.008, jaw * young)
+		var face: float = (1.0 - smoothstep(nose.y + 0.02, nose.y + 0.06, p.y)) * w
+		match shape:
+			&"quadrado":
+				q.x *= 1.0 + 0.1 * jaw
+			&"fino":
+				q.x *= 1.0 - 0.07 * face
+				q.y -= 0.012 * jaw
+			&"redondo":
+				var cheek: float = (1.0 - smoothstep(0.0, 0.045, absf(p.y - (nose.y - 0.02)))) * w
+				q.x *= 1.0 + 0.07 * cheek
+				q.y += 0.008 * jaw
+		# Nariz: largura e comprimento perto da ponta.
+		if p.z > nose.z - 0.04:
+			var fn: float = (1.0 - smoothstep(0.012, 0.042, p.distance_to(nose))) * w
+			q.x += p.x * 0.4 * nw * fn
+			q.z += 0.012 * nl * fn
+			q.y -= 0.004 * nl * fn
+		# Boca: largura.
+		if p.z > mouth.z - 0.03:
+			var fm: float = (1.0 - smoothstep(0.01, 0.036, p.distance_to(mouth))) * w
+			q.x += p.x * 0.28 * mw * fm
+		# Orelhas: crescem a partir da base.
+		var fe: float = smoothstep(ear_cx - 0.006, ear_cx + 0.004, absf(p.x)) \
+				* (1.0 - smoothstep(0.03, 0.07, absf(p.y - ear_y))) * w
+		if fe > 0.0 and p.z < nose.z - 0.08:
+			var c: Vector3 = Vector3(signf(p.x) * ear_cx, ear_y, p.z)
+			q += (p - c) * 0.35 * ear_k * fe
 		return q)
-	_scale_parts(eyes, 1.12, 1.12)
-	_scale_parts(brows, 1.0, 0.65, 0.004)
+	var eye_shapes: Dictionary[StringName, Vector2] = {&"amendoado": Vector2(1.0, 0.92), &"redondo": Vector2(1.06, 1.1),
+			&"estreito": Vector2(1.02, 0.74), &"grande": Vector2(1.16, 1.16)}
+	var es: Vector2 = eye_shapes.get(sheet.eye_shape, Vector2.ONE) * (1.0 + 0.12 * young)
+	_scale_parts(eyes, es.x, es.y)
+	var brow_shapes: Dictionary[StringName, Vector3] = {&"fina": Vector3(1.0, 0.6, 0.002), &"reta": Vector3(1.0, 0.9, 0.0),
+			&"grossa": Vector3(1.06, 1.35, 0.0), &"arqueada": Vector3(1.0, 0.8, 0.005)}
+	var bs: Vector3 = brow_shapes.get(sheet.brows, Vector3.ONE)
+	_scale_parts(brows, bs.x, bs.y * (1.0 - 0.3 * young), bs.z + 0.004 * young)
+	var eye_center: Vector3 = _part_center(eyes, 1)
+	return {"nose": nose, "mouth": mouth, "eye": eye_center, "head_y": head_y, "ear_z": nose.z - 0.1}
+
+
+## Barba por fazer: escurece a pele do queixo, mandíbula e buço com a cor do cabelo.
+func _paint_skin(body: ClothBuilder.Body, face: Dictionary) -> void:
+	if sheet.beard != &"por_fazer" or sheet.is_female():
+		return
+	var skin: Color = _skin_color()
+	var hair: Color = _hair_color()
+	# Cor de vértice multiplica a cor já em espaço linear: a razão tem que ser linear.
+	var tint: Color = _ratio(hair.lerp(skin, 0.25), skin)
+	var nose: Vector3 = face["nose"]
+	var mouth: Vector3 = face["mouth"]
+	var head_y: float = face["head_y"]
+	var ear_z: float = face["ear_z"]
+	body.paint(func(p: Vector3, w: float) -> Color:
+		if w <= 0.0:
+			return Color.WHITE
+		var below_nose: float = 1.0 - smoothstep(nose.y - 0.02, nose.y - 0.008, p.y)
+		var lip: float = 1.0 - smoothstep(0.018, 0.03, absf(p.x))
+		var jawline: float = 1.0 - smoothstep(mouth.y, mouth.y + 0.02, p.y)
+		var mask: float = below_nose * maxf(lip, jawline)
+		mask *= smoothstep(head_y - 0.07, head_y - 0.03, p.y) * smoothstep(ear_z, ear_z + 0.04, p.z) * w
+		return Color.WHITE.lerp(tint, 0.93 * mask))
+
+
+## Marcas no rosto: peças lisas e achatadas presas ao osso da cabeça.
+func _add_marks(body: ClothBuilder.Body, face: Dictionary) -> void:
+	var skin: Color = _skin_color()
+	var nose: Vector3 = face["nose"]
+	var mouth: Vector3 = face["mouth"]
+	var eye: Vector3 = face["eye"]
+	for mark: StringName in sheet.marks:
+		match mark:
+			&"sardas":
+				var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+				rng.seed = 71
+				var freckle: ShaderMaterial = material(skin.darkened(0.16).lerp(Color("#8A5A3C"), 0.2))
+				for i: int in 12:
+					var x: float = rng.randf_range(-0.05, 0.05)
+					var y: float = eye.y - rng.randf_range(0.018, 0.04) + absf(x) * 0.15
+					if absf(x) < 0.008:
+						x += 0.012 * signf(x + 0.0001)
+					_mark(body, Vector2(x, y), Vector3(0.0021, 0.0019, 0.0003), 0.0, freckle, "Freckle%d" % i, 0.0006)
+			&"cicatriz_bochecha":
+				_mark(body, Vector2(-0.042, nose.y - 0.008), Vector3(0.0035, 0.022, 0.001), 0.5,
+						material(skin.lightened(0.16).lerp(Color("#D98C8C"), 0.25)), "ScarCheek")
+			&"cicatriz_sobrancelha":
+				_mark(body, Vector2(eye.x, eye.y + 0.028), Vector3(0.0026, 0.009, 0.002), -0.25,
+						material(skin.lightened(0.1)), "ScarBrow", 0.006)
+			&"pinta":
+				_mark(body, Vector2(0.03, mouth.y + 0.006), Vector3(0.0045, 0.0045, 0.0015), 0.0,
+						material(Color("#3A2620")), "Mole")
+
+
+func _mark(body: ClothBuilder.Body, at: Vector2, radii: Vector3, tilt: float, mat: Material,
+		piece_name: String, lift: float = 0.0015) -> void:
+	var hit: Array[Vector3] = body.face_point(at.x, at.y)
+	var n: Vector3 = hit[1].normalized()
+	var basis: Basis = Basis.looking_at(-n, Vector3.UP) * Basis(Vector3.BACK, tilt)
+	ClothBuilder.attach(body, ClothBuilder.blob(body, "Head", hit[0] + n * lift, radii, basis), piece_name, mat)
 
 
 ## Escala cada metade (esquerda/direita) de uma malha da cabeça em volta do
@@ -149,14 +360,7 @@ func _youthen_face(body: ClothBuilder.Body, eyes: MeshInstance3D, brows: MeshIns
 func _scale_parts(mi: MeshInstance3D, sx: float, sy: float, lift: float = 0.0) -> void:
 	var arr: Array = mi.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-	var centers: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-	var counts: Array[int] = [0, 0]
-	for p: Vector3 in verts:
-		var side: int = 0 if p.x < 0.0 else 1
-		centers[side] += p
-		counts[side] += 1
-	for side: int in 2:
-		centers[side] /= maxi(counts[side], 1)
+	var centers: Array[Vector3] = [_part_center(mi, 0), _part_center(mi, 1)]
 	for v: int in verts.size():
 		var c: Vector3 = centers[0 if verts[v].x < 0.0 else 1]
 		var d: Vector3 = verts[v] - c
@@ -170,6 +374,25 @@ func _scale_parts(mi: MeshInstance3D, sx: float, sy: float, lift: float = 0.0) -
 	mi.mesh = mesh
 
 
+## Centro de uma metade da malha (side 0 = x negativo, 1 = x positivo).
+static func _part_center(mi: MeshInstance3D, side: int) -> Vector3:
+	var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var sum: Vector3 = Vector3.ZERO
+	var count: int = 0
+	for p: Vector3 in verts:
+		if (p.x < 0.0) == (side == 0):
+			sum += p
+			count += 1
+	return sum / maxi(count, 1)
+
+
+## Cor de vértice que transforma `base` em `target` (as duas em sRGB).
+static func _ratio(target: Color, base: Color) -> Color:
+	var t: Color = target.srgb_to_linear()
+	var b: Color = base.srgb_to_linear()
+	return Color(minf(t.r / maxf(b.r, 0.001), 1.0), minf(t.g / maxf(b.g, 0.001), 1.0), minf(t.b / maxf(b.b, 0.001), 1.0))
+
+
 ## Remendo mais escuro atrás do cotovelo (antebraço começo / braço fim).
 func _elbow_patch(p: Vector3, bone: int, body: ClothBuilder.Body) -> Color:
 	var name_b: String = skeleton.get_bone_name(bone)
@@ -177,23 +400,46 @@ func _elbow_patch(p: Vector3, bone: int, body: ClothBuilder.Body) -> Color:
 	if not (name_b.begins_with("upperarm") or name_b.begins_with("lowerarm")):
 		return Color.WHITE
 	if p.distance_to(body.rest_pos(elbow_name)) < 0.075 and p.z < body.rest_pos(elbow_name).z + 0.01:
-		return Palette.TUNIC_PATCH / Palette.TUNIC
+		return _ratio(_outfit("patch"), _outfit("tunic"))
 	return Color.WHITE
 
 
-func _add_hair() -> void:
+func _hair_model() -> String:
+	var opt: Dictionary = CharacterOptions.find(&"hair_style", sheet.hair_style)
+	if sheet.is_female() and opt.has("model_f"):
+		return opt["model_f"]
+	return opt.get("model", "")
+
+
+func _hair_model_for() -> StringName:
+	var opt: Dictionary = CharacterOptions.find(&"hair_style", sheet.hair_style)
+	if sheet.is_female() and opt.has("for_f"):
+		return opt["for_f"]
+	return opt.get("for", &"masculino")
+
+
+## Cabelo ou barba presos ao osso da cabeça. Peças feitas para o outro corpo
+## base andam a diferença entre as cabeças.
+func _add_hair_piece(model: String, made_for: StringName, piece_name: String, color: Color,
+		spec: float = 0.0) -> void:
+	if model.is_empty():
+		return
 	var head: int = skeleton.find_bone("Head")
-	var att: BoneAttachment3D = BoneAttachment3D.new()
-	att.name = "HeadAttachment"
-	att.bone_name = "Head"
-	skeleton.add_child(att)
-	var hair_root: Node3D = HAIR_SCENE.instantiate()
-	hair_root.name = "Hair"
+	var att: BoneAttachment3D = skeleton.get_node_or_null(^"HeadAttachment")
+	if att == null:
+		att = BoneAttachment3D.new()
+		att.name = "HeadAttachment"
+		att.bone_name = "Head"
+		skeleton.add_child(att)
+	var root: Node3D = (load(HAIR_DIR % model) as PackedScene).instantiate()
+	root.name = piece_name
+	var own_head: Vector3 = skeleton.get_bone_global_rest(head).origin
+	var shift: Transform3D = Transform3D(Basis.IDENTITY, own_head - MODEL_HEAD[made_for])
 	# O cabelo foi modelado na origem do personagem: desfaz a pose do osso da cabeça.
-	hair_root.transform = skeleton.get_bone_global_rest(head).affine_inverse()
-	att.add_child(hair_root)
-	for mi: Node in hair_root.find_children("*", "MeshInstance3D", true, false):
-		(mi as MeshInstance3D).material_override = material(Palette.HAIR_BLACK, Palette.SHADOW_TINT, 0.12)
+	root.transform = skeleton.get_bone_global_rest(head).affine_inverse() * shift
+	att.add_child(root)
+	for mi: Node in root.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = material(color, Palette.SHADOW_TINT, spec)
 
 
 func _set_proportions() -> void:
@@ -205,12 +451,12 @@ func _set_proportions() -> void:
 
 # ---------------------------------------------------------------- animação
 
-## Biblioteca de animações adaptada a este corpo (lida uma vez só).
+## Biblioteca de animações adaptada a um corpo (lida uma vez por corpo).
 ## Tira posição e escala de todos os ossos (ficam as proporções do nosso corpo),
 ## menos a posição da pélvis, ajustada à altura do quadril.
-func _build_library() -> AnimationLibrary:
-	if _library != null:
-		return _library
+func _build_library(key: StringName) -> AnimationLibrary:
+	if _libraries.has(key):
+		return _libraries[key]
 	var src: Node = (load(ANIM_PATH) as PackedScene).instantiate()
 	var player: AnimationPlayer = src.find_child("AnimationPlayer", true, false)
 	var their_skel: Skeleton3D = src.find_child("Skeleton3D", true, false)
@@ -234,15 +480,15 @@ func _build_library() -> AnimationLibrary:
 		anim.loop_mode = Animation.LOOP_LINEAR if anim_name in LOOPING else Animation.LOOP_NONE
 		lib.add_animation(anim_name, anim)
 	src.free()
-	_library = lib
+	_libraries[key] = lib
 	return lib
 
 
-func _setup_animation(body_root: Node3D) -> void:
+func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	var player: AnimationPlayer = AnimationPlayer.new()
 	player.name = "AnimationPlayer"
 	body_root.add_child(player)
-	player.add_animation_library(&"", _build_library())
+	player.add_animation_library(&"", _build_library(key))
 
 	var loco: AnimationNodeBlendSpace1D = AnimationNodeBlendSpace1D.new()
 	loco.min_space = 0.0
@@ -295,6 +541,8 @@ func set_crouch(value: bool) -> void:
 
 ## speed: velocidade no chão (m/s); grounded: pisando no chão.
 func animate(delta: float, speed: float, grounded: bool) -> void:
+	if anim_tree == null:
+		return
 	_crouch_amount = move_toward(_crouch_amount, _crouch_target, delta * 6.0)
 	_air_amount = move_toward(_air_amount, 0.0 if grounded else 1.0, delta * 8.0)
 	# Cada pulo começa o clipe do zero (ele não repete sozinho).

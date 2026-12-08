@@ -10,8 +10,10 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 | Pasta | O que tem |
 |---|---|
 | `godot/` | Projeto Godot (abra o `project.godot`) |
-| `godot/autoload/` | `EventBus` (sinais globais) e `GameState` (estado do jogo) |
-| `godot/scenes/` | Cena principal, cenário (`world/`) e jogador (`player/`) |
+| `godot/autoload/` | `EventBus` (sinais globais), `GameState` (estado do jogo) e `SaveSystem` (saves) |
+| `godot/scenes/` | Título (`menu/`), criação (`creation/`), cena do jogo (`main`), cenário (`world/`) e jogador (`player/`) |
+| `godot/scripts/character/` | Ficha (`CharacterSheet`) e opções/regras da criação (`CharacterOptions`) |
+| `godot/data/` | Dados prontos (ficha do Murilo) |
 | `godot/shaders/` | Shader toon e contorno |
 | `godot/tests/` | Testes headless |
 | `docs/` | GDD, ARTE, ROADMAP, DECISOES, STATUS, LICENCAS e lore |
@@ -21,9 +23,9 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 ## Como abrir
 
 1. Abra o Godot 4.7.2 e importe `godot/project.godot`.
-2. Aperte F5. A cena principal é a cena de estilo do M1 (vila, campo e castelo).
+2. Aperte F5. Abre a tela de título: **Novo jogo** leva à criação de personagem (11 etapas); **Continuar/Carregar** abre um save.
 
-Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **Esc** soltar o mouse (clique para prender de novo). Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
+Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **Esc** menu (continuar, salvar, voltar ao título). Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
 
 ## Como rodar os testes
 

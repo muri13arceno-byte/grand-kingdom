@@ -53,3 +53,20 @@ const BLANKET: Color = Color("#9C5B45")
 const OUTLINE: Color = Color("#2A1C17")
 ## Multiplica a cor da cena na linha do contorno (linha "colorida", não preta).
 const OUTLINE_TINT: Color = Color("#4D3342")
+
+## Roupa de chegada por classe social (criação de personagem).
+## "campones" é a roupa do Murilo. Chaves: tunic, patch, pants, boots, rope, hood, blanket.
+const OUTFITS: Dictionary[StringName, Dictionary] = {
+	&"campones": {"tunic": TUNIC, "patch": TUNIC_PATCH, "pants": PANTS, "boots": BOOTS,
+		"rope": ROPE, "hood": HOOD, "blanket": BLANKET},
+	&"ferreiro": {"tunic": Color("#6E5B4C"), "patch": Color("#54453A"), "pants": Color("#8E8170"),
+		"boots": Color("#4A3022"), "rope": Color("#5E3C28"), "hood": Color("#5F5B57"), "blanket": Color("#7A5340")},
+	&"cacador": {"tunic": Color("#5E7A3E"), "patch": Color("#4A6131"), "pants": Color("#8A7A5A"),
+		"boots": Color("#5E3C28"), "rope": Color("#B89A64"), "hood": Color("#6B5A3A"), "blanket": Color("#7E6A48")},
+	&"mercador": {"tunic": Color("#3F6A8C"), "patch": Color("#33566F"), "pants": Color("#B3A386"),
+		"boots": Color("#5E3C28"), "rope": Color("#5E3C28"), "hood": Color("#8F9198"), "blanket": Color("#B0703F")},
+	&"nobre": {"tunic": Color("#8E2F3A"), "patch": Color("#8E2F3A"), "pants": Color("#4A4058"),
+		"boots": Color("#3E2A20"), "rope": Color("#C9A24A"), "hood": VALDORIA_BLUE, "blanket": Color("#5A4A6E")},
+	&"orfao": {"tunic": Color("#8A8274"), "patch": Color("#6E675B"), "pants": Color("#9C927E"),
+		"boots": Color("#5A4636"), "rope": Color("#B8A27A"), "hood": Color("#6F6A66"), "blanket": Color("#7D6E5C")},
+}

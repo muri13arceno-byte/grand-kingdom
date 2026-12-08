@@ -48,6 +48,8 @@ class Body:
 		mesh_instance = mi
 		skeleton = skel
 		arrays = mi.mesh.surface_get_arrays(0)
+		for custom: int in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
+			arrays[custom] = null  # canais extras do glTF que não usamos (o corpo feminino traz)
 		flags = mi.mesh.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
@@ -153,6 +155,39 @@ class Body:
 		var mesh: ArrayMesh = ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		mesh_instance.mesh = mesh
+
+	## Pinta a pele por vértice com f(posição, peso da cabeça) -> cor que
+	## multiplica a cor do material (ex.: barba por fazer).
+	func paint(f: Callable) -> void:
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = PackedColorArray()
+		colors.resize(verts.size())
+		var head: int = skeleton.find_bone("Head")
+		for v: int in verts.size():
+			colors[v] = f.call(verts[v], weight_of(v, head))
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		mesh_instance.mesh = mesh
+
+	## Ponto da pele do rosto mais à frente perto de (x, y), com a normal.
+	## Serve para colar marcas (sardas, cicatriz, pinta) na cara.
+	func face_point(x: float, y: float, radius: float = 0.012) -> Array[Vector3]:
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var head: int = skeleton.find_bone("Head")
+		var best: int = -1
+		for v: int in verts.size():
+			var p: Vector3 = verts[v]
+			if absf(p.x - x) > radius or absf(p.y - y) > radius:
+				continue
+			if best >= 0 and p.z <= verts[best].z:
+				continue
+			if weight_of(v, head) > 0.5:
+				best = v
+		if best < 0:
+			return [Vector3(x, y, 0.1), Vector3.BACK]
+		return [verts[best], normals[best]]
 
 	func bind_of(bone_name: String) -> int:
 		return bone_to_bind.get(skeleton.find_bone(bone_name), 0)

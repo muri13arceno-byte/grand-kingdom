@@ -6,7 +6,7 @@ Cada marco termina com algo que dá para abrir no Godot e testar, e um resumo de
 |---|---|---|
 | M0 | Fundação | Pastas, docs, repositório no GitHub com CodeRabbit, projeto Godot (Forward+, input map, EventBus, GameState), runner de testes headless |
 | M1 | Pé na estrada | Cena de estilo: estrada de terra, vila de enxaimel com 3 casas, campo, castelo ao fundo; personagem placeholder andando e correndo; câmera alternável com colisão; shader toon base; `docs/ARTE.md` com paleta |
-| M2 | Criação de personagem | Tela completa de 11 etapas com placeholders de malha; ficha salva em `CharacterSheet.tres`; save/load com slots |
+| M2 | Criação de personagem | Tela completa de 11 etapas com placeholders de malha; ficha `CharacterSheet` (Murilo em `.tres`); save/load JSON com slots, autosave e migração |
 | M3 | Primeiro sangue | Combate a pé direcional, stamina, dano por tipo; duelo de treino com o Mestre Dagan no Pátio das Levas |
 | M4 | Feridas e ferro | Ferimentos completos, inventário, equipamento, peso e conserto; briga de até 20 no pátio |
 | M5 | A Companhia do Vau | Diálogos com variações, primeiras missões do Pátio das Levas, diário, patentes |
