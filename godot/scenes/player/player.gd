@@ -43,6 +43,7 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 
 var _poser: CombatPoser
 var _stance_timer: float = 0.0
+var _walk: Vector3 = Vector3.ZERO
 
 
 ## Velocidade alvo conforme o estado. Agachar tem prioridade sobre correr.
@@ -72,7 +73,10 @@ func _ready() -> void:
 		fighter.forca = clampi(int(attr.get(&"forca", 5)), 1, 10)
 		fighter.vigor = clampi(int(attr.get(&"vigor", 5)), 1, 10)
 		fighter.esgrima = clampi(int(skills.get(&"esgrima", 0)), 0, 100)
-		fighter.skill_used.connect(func(skill: StringName, xp: float) -> void: state.call(&"train_skill", skill, xp))
+		fighter.skill_used.connect(func(skill: StringName, xp: float) -> void:
+			state.call(&"train_skill", skill, xp)
+			# O nível novo vale já no próximo golpe.
+			fighter.esgrima = clampi(int(skills.get(&"esgrima", 0)), 0, 100))
 	fighter.reset_full()
 	fighter.display_name = "Você"
 	fighter.hit_taken.connect(_on_hit_taken)
@@ -151,6 +155,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		fighter.kick()
 
 
+func _notification(what: int) -> void:
+	# Soltar o bloqueio com o jogo pausado não chega aqui: confere ao voltar.
+	if what == NOTIFICATION_UNPAUSED and fighter != null and fighter.is_blocking() 			and not Input.is_action_pressed(&"block"):
+		fighter.stop_block()
+
+
 ## Soma um movimento à mira e atualiza a direção escolhida.
 func push_aim(motion: Vector2) -> void:
 	aim = (aim + motion).limit_length(1.5)
@@ -194,8 +204,9 @@ func _physics_process(delta: float) -> void:
 		speed *= 0.3
 	var target: Vector3 = dir * speed
 	var accel: float = GROUND_ACCEL if is_on_floor() else AIR_ACCEL
-	var horizontal: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
-	horizontal = horizontal.move_toward(target, accel * delta * RUN_SPEED)
+	# O andar fica separado do empurrão, senão o empurrão se soma a cada frame.
+	var horizontal: Vector3 = Vector3(_walk.x, 0.0, _walk.z).move_toward(target, accel * delta * RUN_SPEED)
+	_walk = horizontal
 	velocity.x = horizontal.x + fighter.knockback.x
 	velocity.z = horizontal.z + fighter.knockback.z
 	move_and_slide()

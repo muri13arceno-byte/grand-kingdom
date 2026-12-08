@@ -140,6 +140,8 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	coins = maxi(_int(data.get("coins"), 0), 0)
 	attributes = _int_dict(data.get("attributes", {}))
 	skills = _int_dict(data.get("skills", {}))
+	for skill_name: Variant in skills:
+		skills[skill_name] = clampi(skills[skill_name], 0, 100)
 	reputation = _int_dict(data.get("reputation", {}))
 	for item: Variant in _as_array(data.get("items", [])):
 		if item is String:

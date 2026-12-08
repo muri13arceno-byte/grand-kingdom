@@ -75,7 +75,6 @@ func can_challenge() -> bool:
 func start_duel() -> void:
 	player_wins = 0
 	dagan_wins = 0
-	score_changed.emit(0, 0)
 	_set_prompt("")
 	var count: int = int(_state_flag(&"dagan_duelos", 0))
 	var intro: String = "Pega a espada. Madeira não corta, mas quebra dente. Três rodadas: quem cair duas vezes perde."
@@ -86,6 +85,8 @@ func start_duel() -> void:
 	player.set_lock_target(dagan)
 	_enter(Phase.INTRO)
 	duel_started.emit()
+	# Depois do duel_started: o HUD limpa o placar ao mostrar o adversário.
+	score_changed.emit(0, 0)
 
 
 func _place_fighters() -> void:

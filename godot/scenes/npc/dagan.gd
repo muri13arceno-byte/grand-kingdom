@@ -11,6 +11,8 @@ const WEAPON: WeaponData = preload("res://data/weapons/espada_treino.tres")
 const MOVE_SPEED: float = 2.1
 const KEEP_MIN: float = 1.25
 const KEEP_MAX: float = 1.85
+
+var _walk: Vector3 = Vector3.ZERO
 ## Chance de ler o golpe e bloquear o lado certo, e o tempo de reação (s).
 const READ_CHANCE: float = 0.68
 const REACT_MIN: float = 0.14
@@ -141,6 +143,13 @@ func face(point: Vector3, delta: float, speed: float = 8.0) -> void:
 	model.rotation.y = lerp_angle(model.rotation.y, want, 1.0 - exp(-speed * delta) if delta > 0.0 else 1.0)
 
 
+## Até onde ele chega antes de rodear: um pouco dentro do alcance da arma.
+func keep_max() -> float:
+	if fighter.weapon == null:
+		return KEEP_MAX
+	return minf(KEEP_MAX, fighter.weapon.reach - 0.2)
+
+
 func _physics_process(delta: float) -> void:
 	_line_timer = maxf(_line_timer - delta, 0.0)
 	if not is_on_floor():
@@ -148,7 +157,9 @@ func _physics_process(delta: float) -> void:
 	var move: Vector3 = Vector3.ZERO
 	if active and opponent != null and is_instance_valid(opponent) and not fighter.is_down():
 		move = think(delta)
-	var horizontal: Vector3 = Vector3(velocity.x, 0.0, velocity.z).move_toward(move, delta * 14.0)
+	# O andar fica separado do empurrão, senão o empurrão se soma a cada frame.
+	var horizontal: Vector3 = _walk.move_toward(move, delta * 14.0)
+	_walk = horizontal
 	velocity.x = horizontal.x + fighter.knockback.x
 	velocity.z = horizontal.z + fighter.knockback.z
 	move_and_slide()
@@ -174,7 +185,7 @@ func think(delta: float) -> Vector3:
 	if tired:
 		say(&"tired")
 	var speed: float = MOVE_SPEED * (0.3 if fighter.state == Fighter.State.STAGGER else 1.0)
-	if dist > KEEP_MAX and not tired:
+	if dist > keep_max() and not tired:
 		return fwd * speed
 	if dist < KEEP_MIN or (tired and dist < 2.6):
 		return -fwd * speed * 0.8
@@ -215,7 +226,7 @@ func _attack(delta: float, dist: float) -> void:
 		fighter.release_attack()
 	if fighter.state != Fighter.State.READY or _react_timer >= 0.0:
 		return
-	if fighter.stamina < 30.0 or dist > fighter.weapon.reach + 0.15:
+	if fighter.stamina < 30.0 or dist > fighter.weapon.reach - 0.1:
 		return
 	# Quem só bloqueia leva chute.
 	if _opponent_block_time > 1.0 and dist < CombatRules.KICK_REACH and _rng.randf() < 0.7:
