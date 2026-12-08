@@ -375,6 +375,7 @@ func test_pause_menu_saves_position() -> void:
 	_write("auto", JSON.stringify({"version": 99, "sheet": {}, "state": {}}))
 	check_eq(main.call("autosave"), ERR_ALREADY_EXISTS, "autosave não apaga save mais novo:")
 	check((main.get(&"_pause_status") as Label).text.contains("versão mais nova"), "menu avisa do autosave")
+	check((main.get(&"_notice") as Label).visible, "aviso do autosave aparece também fora do menu")
 	_write("3", "isto não é json {")
 	main.call("_refresh_slots")
 	check(((main.get(&"_slot_buttons") as Dictionary)["3"] as Button).text.contains("danificado"),

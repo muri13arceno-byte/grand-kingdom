@@ -13,6 +13,8 @@ var _pause: PanelContainer
 var _pause_status: Label
 var _slot_buttons: Dictionary[String, Button] = {}
 var _confirm_slot: String = ""
+var _notice: Label
+var _notice_timer: Timer
 
 
 func _ready() -> void:
@@ -28,6 +30,18 @@ func _ready() -> void:
 	rig.mode_changed.connect(_on_camera_mode_changed)
 	_on_camera_mode_changed(rig.mode)
 	_build_pause_menu()
+	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
+	_notice.name = "Notice"
+	_notice.visible = false
+	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_notice.offset_top = 16
+	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	$UI.add_child(_notice)
+	_notice_timer = Timer.new()
+	_notice_timer.one_shot = true
+	_notice_timer.wait_time = 8.0
+	_notice_timer.timeout.connect(func() -> void: _notice.visible = false)
+	add_child(_notice_timer)
 	var timer: Timer = Timer.new()
 	timer.name = "AutosaveTimer"
 	timer.wait_time = AUTOSAVE_SECONDS
@@ -86,10 +100,17 @@ func save_to(slot: String) -> Error:
 func autosave() -> Error:
 	GameState.player_position = _player.global_position
 	var err: Error = SaveSystem.autosave()
+	var msg: String = ""
 	if err == ERR_ALREADY_EXISTS:
-		_pause_status.text = "O save automático é de uma versão mais nova do jogo e não foi substituído. Salve num espaço."
+		msg = "O save automático é de uma versão mais nova do jogo e não foi substituído. Salve num espaço."
 	elif err != OK:
-		_pause_status.text = "O save automático falhou (erro %d). Salve num espaço." % err
+		msg = "O save automático falhou (erro %d). Salve num espaço." % err
+	if not msg.is_empty():
+		_pause_status.text = msg
+		# Fora do menu (autosave de 5 em 5 minutos) o aviso aparece na tela por um tempo.
+		_notice.text = msg
+		_notice.visible = true
+		_notice_timer.start()
 	return err
 
 
