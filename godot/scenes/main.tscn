@@ -3,11 +3,16 @@
 [ext_resource type="Script" path="res://scenes/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/world/village_stage.tscn" id="2_stage"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scenes/world/training_yard.gd" id="4_yard"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
 
 [node name="VillageStage" parent="." instance=ExtResource("2_stage")]
+
+[node name="TrainingYard" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 0, 12)
+script = ExtResource("4_yard")
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0.1, 18)
@@ -19,7 +24,7 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 24.0
-offset_top = -110.0
+offset_top = -140.0
 offset_right = 760.0
 offset_bottom = -24.0
 grow_vertical = 0
@@ -39,4 +44,5 @@ theme_override_colors/font_color = Color(1, 0.98, 0.92, 1)
 theme_override_colors/font_outline_color = Color(0.16, 0.11, 0.09, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
-text = "WASD andar · Shift correr · C agachar · Espaço pular · V trocar câmera · Esc menu (salvar)"
+text = "WASD andar · Shift correr · C agachar · Espaço pular · V trocar câmera · E interagir · Esc menu (salvar)
+Clique esq. atacar · clique dir. bloquear · F chutar · mexa o mouse para escolher a direção (cima, baixo, esq., dir.)"

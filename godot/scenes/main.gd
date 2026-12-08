@@ -8,6 +8,9 @@ const AUTOSAVE_SECONDS: float = 300.0
 
 @onready var _player: Player = $Player
 @onready var _mode_label: Label = $UI/Help/Mode
+@onready var _yard: TrainingYard = $TrainingYard
+
+var _hud: CombatHud
 
 var _pause: PanelContainer
 var _pause_status: Label
@@ -20,7 +23,7 @@ var _notice_timer: Timer
 func _ready() -> void:
 	# O menu de pausa precisa ouvir o Esc com o jogo pausado; o mundo e o jogador param.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for child: Node in [_player, $VillageStage]:
+	for child: Node in [_player, $VillageStage, _yard]:
 		child.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if GameState.sheet == null:
 		GameState.start_new_game(CharacterOptions.murilo())
@@ -29,6 +32,7 @@ func _ready() -> void:
 	var rig: CameraRig = _player.get_camera_rig()
 	rig.mode_changed.connect(_on_camera_mode_changed)
 	_on_camera_mode_changed(rig.mode)
+	_build_combat()
 	_build_pause_menu()
 	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
 	_notice.name = "Notice"
@@ -122,6 +126,22 @@ func _back_to_title() -> void:
 
 func _on_camera_mode_changed(mode: CameraRig.Mode) -> void:
 	_mode_label.text = "Câmera: %s" % ("ombro" if mode == CameraRig.Mode.SHOULDER else "distante")
+
+
+## HUD de combate e o duelo de treino do pátio.
+func _build_combat() -> void:
+	_hud = CombatHud.new()
+	_hud.process_mode = Node.PROCESS_MODE_PAUSABLE
+	$UI.add_child(_hud)
+	_hud.setup(_player)
+	_yard.setup(_player)
+	_yard.line.connect(_hud.show_line)
+	_yard.prompt_changed.connect(_hud.set_prompt)
+	_yard.score_changed.connect(_hud.set_score)
+	_yard.duel_started.connect(func() -> void: _hud.set_enemy(_yard.dagan.fighter))
+	_yard.duel_finished.connect(func(_r: String) -> void: _hud.set_enemy(null))
+	EventBus.skill_raised.connect(func(skill: StringName, level: int) -> void:
+		_hud.show_line("", "%s subiu para %d." % [String(skill).capitalize(), level], 2.5))
 
 
 func _build_pause_menu() -> void:

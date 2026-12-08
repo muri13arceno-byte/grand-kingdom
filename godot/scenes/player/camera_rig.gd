@@ -25,6 +25,8 @@ signal mode_changed(mode: Mode)
 
 var mode: Mode = Mode.DISTANT
 var pitch: float = deg_to_rad(-12.0)
+## Alvo travado (duelo): o yaw gira sozinho para mantê-lo à frente.
+var lock_target: Node3D = null
 
 @onready var _pitch: Node3D = $Pitch
 @onready var _arm: SpringArm3D = $Pitch/SpringArm3D
@@ -69,13 +71,19 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"camera_toggle"):
 		toggle_mode()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and lock_target == null:
 		var motion: InputEventMouseMotion = event
 		rotate_view(-motion.relative.x * MOUSE_SENSITIVITY, -motion.relative.y * MOUSE_SENSITIVITY)
 
 
 func _process(delta: float) -> void:
 	var look: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down")
+	if lock_target != null and is_instance_valid(lock_target):
+		# Travado: o mouse e o analógico miram o golpe; a câmera segue o alvo.
+		var to: Vector3 = lock_target.global_position - global_position
+		var want: float = atan2(-to.x, -to.z)
+		rotation.y = lerp_angle(rotation.y, want, 1.0 - exp(-6.0 * delta))
+		look = Vector2.ZERO
 	if look != Vector2.ZERO:
 		rotate_view(-look.x * PAD_SENSITIVITY * delta, -look.y * PAD_SENSITIVITY * delta)
 	var p: Dictionary = PRESETS[mode]

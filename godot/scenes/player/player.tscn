@@ -4,6 +4,8 @@
 [ext_resource type="Script" path="res://scenes/player/player_model.gd" id="2_model"]
 [ext_resource type="Script" path="res://scenes/player/camera_rig.gd" id="3_rig"]
 [ext_resource type="Script" path="res://scripts/screen_outline.gd" id="4_outline"]
+[ext_resource type="Script" path="res://scripts/combat/fighter.gd" id="5_fighter"]
+[ext_resource type="Resource" path="res://data/weapons/espada_treino.tres" id="6_weapon"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 resource_local_to_scene = true
@@ -15,7 +17,7 @@ radius = 0.25
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 floor_snap_length = 0.3
 script = ExtResource("1_player")
 
@@ -45,3 +47,8 @@ far = 1200.0
 
 [node name="ScreenOutline" type="MeshInstance3D" parent="CameraRig/Pitch/SpringArm3D/Camera3D"]
 script = ExtResource("4_outline")
+
+[node name="Fighter" type="Node" parent="."]
+script = ExtResource("5_fighter")
+weapon = ExtResource("6_weapon")
+display_name = "Você"
