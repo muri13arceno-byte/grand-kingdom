@@ -24,3 +24,11 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
 - Arquivos `.uid` do Godot vão para o git (recomendação do Godot 4.4+).
 - `PROMPT-GRAND-KINGDOM.md` fica **fora do git** por enquanto (brief pessoal; a lore já está em `docs/lore/`). Confirmado pelo usuário em 2026-12-08.
 - Identidade git local: nome `murilao`, e-mail noreply do GitHub (não expõe o e-mail pessoal).
+
+## 2026-12-08 — M1 Pé na estrada (técnicas)
+- Cenário de estilo gerado por código (`village_stage.gd`) com primitivas, sem assets externos; semente fixa (1187) para ficar sempre igual.
+- Shader toon próprio (2 degraus, sombra lilás, brilho de borda) + contorno por casco invertido só em peças de destaque.
+- Camadas de física: 1 "mundo", 2 "jogador". A câmera (`SpringArm3D`) só colide com o mundo.
+- Ação nova no input map: `crouch` (C / clique do analógico direito).
+- Velocidades: andar 3,2 m/s, correr 6,5 m/s, agachado 1,6 m/s, pulo baixo (3,6 m/s para cima).
+- "Interagir" fica para quando houver algo com que interagir (M3/M5).

@@ -11,15 +11,19 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 |---|---|
 | `godot/` | Projeto Godot (abra o `project.godot`) |
 | `godot/autoload/` | `EventBus` (sinais globais) e `GameState` (estado do jogo) |
+| `godot/scenes/` | Cena principal, cenário (`world/`) e jogador (`player/`) |
+| `godot/shaders/` | Shader toon e contorno |
 | `godot/tests/` | Testes headless |
-| `docs/` | GDD, ROADMAP, DECISOES, STATUS e lore |
+| `docs/` | GDD, ARTE, ROADMAP, DECISOES, STATUS, LICENCAS e lore |
 | `tools/` | Scripts de apoio (rodar testes etc.) |
 | `art/source/` | Arquivos de origem de arte (pesados ficam fora do git) |
 
 ## Como abrir
 
 1. Abra o Godot 4.7.2 e importe `godot/project.godot`.
-2. Aperte F5. Por enquanto a cena principal só mostra o título (M0 é a fundação).
+2. Aperte F5. A cena principal é a cena de estilo do M1 (vila, campo e castelo).
+
+Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **Esc** soltar o mouse (clique para prender de novo). Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
 
 ## Como rodar os testes
 
