@@ -39,6 +39,7 @@ O código espelha esta paleta em `godot/scripts/palette.gd` (mudou aqui, mude l�
 | Pele do Murilo (morena) | `SKIN` | `#C98E62` |
 | Sombra da pele (quente) | `SKIN_SHADOW` | `#B0707A` |
 | Cabelo preto | `HAIR_BLACK` | `#2A2326` |
+| Sobrancelhas | `BROWS` | `#3A2C2A` |
 | Túnica de lã crua | `TUNIC` | `#8C603F` |
 | Remendo da túnica | `TUNIC_PATCH` | `#6B4A33` |
 | Calça de pano grosso | `PANTS` | `#B3A386` |
@@ -71,7 +72,7 @@ Cores de reino seguem a lore (`docs/lore/enciclopedia.md`): Valdória azul-escur
 
 - Corpo base com esqueleto e animações CC0 da Quaternius (ver `LICENCAS.md`), **sem as texturas originais**: pele lisa, cores do jogo, luz toon. Só a textura dos olhos ficou.
 - O visual é do jogo: roupas geradas por código em `godot/scripts/cloth_builder.gd` (casca do corpo recortada por osso e inflada; barra da túnica, cinto, capuz e cobertor). Como usam os pesos do corpo, deformam junto em qualquer animação.
-- Corpo afinado por osso (`ClothBuilder.Body.slim`) para cada personagem ter o físico da ficha. Cabeça +12% e mãos +12% (escala de osso).
+- Corpo afinado por osso (`ClothBuilder.Body.slim`) para cada personagem ter o físico da ficha. Cabeça +16% e mãos +12% (escala de osso). Rosto do Murilo rejuvenescido por código (mandíbula e queixo mais estreitos, olhos maiores, sobrancelhas finas) e quadril/alto da coxa escondidos sob a túnica para nada atravessar a roupa.
 - Animações: parado, andar, trote, corrida, agachado e pulo, misturadas pela velocidade real (o pé não escorrega). As animações só giram ossos (sem posição nem escala, menos a pélvis), então as proporções de cada personagem ficam.
 - Prints de perto: `Godot_console.exe --path godot -s res://tools/character_shot.gd -- <pasta>`.
 

@@ -113,6 +113,47 @@ class Body:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		mesh_instance.mesh = mesh
 
+	## Esconde do corpo os triângulos cobertos por uma peça (ex.: coxa debaixo
+	## da túnica), para a pele não atravessar a roupa nos movimentos.
+	## Só mexe na malha visível; os dados usados para gerar roupas ficam inteiros.
+	func hide_under(region: Region) -> void:
+		var inside: PackedByteArray = ClothBuilder.select(self, region)
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var kept: PackedInt32Array = PackedInt32Array()
+		for tri: int in index.size() / 3:
+			var a: int = index[tri * 3]
+			var b: int = index[tri * 3 + 1]
+			var c: int = index[tri * 3 + 2]
+			if inside[a] == 1 and inside[b] == 1 and inside[c] == 1:
+				continue
+			kept.append_array(PackedInt32Array([a, b, c]))
+		var visible: Array = arrays.duplicate()
+		visible[Mesh.ARRAY_INDEX] = kept
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, visible, [], {}, flags)
+		mesh_instance.mesh = mesh
+
+	## Peso de um osso num vértice (0 a 1).
+	func weight_of(v: int, bone: int) -> float:
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var w: float = 0.0
+		for j: int in weights_per_vertex:
+			if bind_to_bone[bones[v * weights_per_vertex + j]] == bone:
+				w += weights[v * weights_per_vertex + j]
+		return w
+
+	## Deforma os vértices com f(posição, peso da cabeça) -> nova posição.
+	func deform(f: Callable) -> void:
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var head: int = skeleton.find_bone("Head")
+		for v: int in verts.size():
+			verts[v] = f.call(verts[v], weight_of(v, head))
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		var mesh: ArrayMesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
+		mesh_instance.mesh = mesh
+
 	func bind_of(bone_name: String) -> int:
 		return bone_to_bind.get(skeleton.find_bone(bone_name), 0)
 

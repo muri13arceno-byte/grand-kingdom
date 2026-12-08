@@ -21,7 +21,7 @@ const CROUCH_NATIVE: float = 0.75
 const LOOPING: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd"]
 const ONE_SHOT: Array[String] = ["Jump"]
 
-const HEAD_SCALE: float = 1.12
+const HEAD_SCALE: float = 1.16
 const HAND_SCALE: float = 1.12
 
 static var _library: AnimationLibrary
@@ -68,7 +68,8 @@ func _dress(body_mesh: MeshInstance3D) -> void:
 	var eye_mat: ShaderMaterial = material(Color.WHITE, Palette.SKIN_SHADOW, 1.6, eye_tex)
 	eye_mat.set_shader_parameter(&"spec_gloss", 160.0)
 	eyes.material_override = eye_mat
-	(skeleton.get_node(^"Eyebrows") as MeshInstance3D).material_override = material(Palette.HAIR_BLACK)
+	var brows: MeshInstance3D = skeleton.get_node(^"Eyebrows")
+	brows.material_override = material(Palette.BROWS)
 
 	var body: ClothBuilder.Body = ClothBuilder.Body.new(body_mesh, skeleton)
 	# O corpo base é de herói musculoso; Murilo tem 16 anos e é magro de fome.
@@ -76,11 +77,11 @@ func _dress(body_mesh: MeshInstance3D) -> void:
 			"clavicle_l": 0.75, "clavicle_r": 0.75, "upperarm_l": 0.72, "upperarm_r": 0.72,
 			"lowerarm_l": 0.8, "lowerarm_r": 0.8, "thigh_l": 0.84, "thigh_r": 0.84,
 			"calf_l": 0.86, "calf_r": 0.86})
+	_youthen_face(body, eyes, brows)
 	var cloth: Dictionary[String, Vector2] = {}
-	# Calça de pano grosso: coxas e canelas até perto do tornozelo.
-	cloth = {"thigh_l": Vector2(0, 1), "thigh_r": Vector2(0, 1), "calf_l": Vector2(0, 0.8), "calf_r": Vector2(0, 0.8),
-			"pelvis": Vector2(0, 0.6)}
-	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth, Vector2(-INF, 1.0)), 0.012),
+	# Calça de pano grosso: da metade de cima da coxa (já dentro da túnica) até o tornozelo.
+	cloth = {"thigh_l": Vector2(0.3, 1), "thigh_r": Vector2(0.3, 1), "calf_l": Vector2(0, 0.8), "calf_r": Vector2(0, 0.8)}
+	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth), 0.012),
 			"Pants", material(Palette.PANTS))
 	# Botas de couro gastas (por cima da calça).
 	cloth = {"foot_l": Vector2(0, 1), "foot_r": Vector2(0, 1), "ball_l": Vector2(0, 1), "ball_r": Vector2(0, 1),
@@ -96,6 +97,10 @@ func _dress(body_mesh: MeshInstance3D) -> void:
 	ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth, Vector2(0.9, INF)), 0.022, patch),
 			"Tunic", material(Palette.TUNIC))
 	ClothBuilder.attach(body, ClothBuilder.skirt(body, 0.99, 0.62, 1.38, 0.04, 0.0, 1.0), "TunicHem", material(Palette.TUNIC))
+	# Quadril e alto da coxa ficam escondidos debaixo da barra da túnica:
+	# tirá-los do corpo impede que pele ou calça atravessem a túnica ao andar.
+	cloth = {"pelvis": Vector2(0, 1), "thigh_l": Vector2(0, 0.42), "thigh_r": Vector2(0, 0.42)}
+	body.hide_under(ClothBuilder.Region.new(cloth, Vector2(-INF, 0.97)))
 	# Corda amarrando a cintura (anel liso, arredondado).
 	ClothBuilder.attach(body, ClothBuilder.skirt(body, 1.0, 0.965, 1.0, 0.05, 0.012, 0.0), "Rope",
 			material(Palette.ROPE, Palette.SHADOW_TINT, 0.2))
@@ -118,6 +123,50 @@ func _dress(body_mesh: MeshInstance3D) -> void:
 		var tie: Vector3 = roll_center + roll_basis * Vector3(0, 0.27 * side, 0)
 		ClothBuilder.attach(body, ClothBuilder.blob(body, "spine_02", tie, Vector3(0.105, 0.022, 0.105), roll_basis),
 				"BlanketTie", material(Palette.ROPE))
+
+
+## Rosto mais jovem (16 anos): queixo e mandíbula mais estreitos e curtos,
+## olhos um pouco maiores e sobrancelhas mais finas. Mexe só perto da cabeça.
+func _youthen_face(body: ClothBuilder.Body, eyes: MeshInstance3D, brows: MeshInstance3D) -> void:
+	var head_y: float = body.rest_pos("Head").y
+	var mouth_y: float = head_y + 0.07
+	body.deform(func(p: Vector3, w: float) -> Vector3:
+		if w <= 0.0:
+			return p
+		var jaw: float = smoothstep(mouth_y + 0.03, head_y - 0.02, p.y) * w
+		var q: Vector3 = p
+		q.x *= 1.0 - 0.14 * jaw
+		q.y += (mouth_y + 0.03 - p.y) * 0.1 * jaw
+		q.z = lerpf(p.z, p.z - 0.008, jaw)
+		return q)
+	_scale_parts(eyes, 1.12, 1.12)
+	_scale_parts(brows, 1.0, 0.65, 0.004)
+
+
+## Escala cada metade (esquerda/direita) de uma malha da cabeça em volta do
+## próprio centro: sx no geral, sy na altura; lift sobe a peça.
+func _scale_parts(mi: MeshInstance3D, sx: float, sy: float, lift: float = 0.0) -> void:
+	var arr: Array = mi.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var centers: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var counts: Array[int] = [0, 0]
+	for p: Vector3 in verts:
+		var side: int = 0 if p.x < 0.0 else 1
+		centers[side] += p
+		counts[side] += 1
+	for side: int in 2:
+		centers[side] /= maxi(counts[side], 1)
+	for v: int in verts.size():
+		var c: Vector3 = centers[0 if verts[v].x < 0.0 else 1]
+		var d: Vector3 = verts[v] - c
+		verts[v] = c + Vector3(d.x * sx, d.y * sy, d.z * sx) + Vector3(0, lift, 0)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	for custom: int in [Mesh.ARRAY_CUSTOM0, Mesh.ARRAY_CUSTOM1, Mesh.ARRAY_CUSTOM2, Mesh.ARRAY_CUSTOM3]:
+		arr[custom] = null  # canais extras do glTF que não usamos
+	var flags: int = mi.mesh.surface_get_format(0) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
+	mi.mesh = mesh
 
 
 ## Remendo mais escuro atrás do cotovelo (antebraço começo / braço fim).
