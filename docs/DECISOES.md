@@ -8,6 +8,10 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
 - **Desmembramento:** adiado por pedido do usuário (2026-12-08); pode voltar num marco futuro.
 - **Arte:** só CC0, sem modelagem no Blender.
 
+## 2026-12-08 — Diálogo com 4 falas e ícones de impacto
+- **Pedido do usuário:** nas conversas, o jogador sempre escolhe entre **4 falas**, cada uma com ícones mostrando o impacto no jogo (reputação, memória do NPC etc.). Detalhes em `GDD.md`, seção "Diálogo".
+- **Decidido por Claude (pode mudar):** ícones mostram o que muda e para que lado, sem número exato; falas bloqueadas aparecem apagadas com cadeado e motivo; ícones podem ser escondidos nas configurações; teclas 1–4 e botões de face/direções no controle.
+
 ## Técnicas (decididas por Claude)
 - GDScript tipado, sinais via autoload `EventBus`, estado global em `GameState`.
 - Dados em Resources `.tres` (itens, tropas, facções, missões, personagens).
