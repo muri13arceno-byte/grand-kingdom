@@ -18,12 +18,16 @@ void fragment() {
 
 void light() {
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION;
-	// Quantiza em degraus com borda suave (cel shading leve).
-	float s = float(steps);
-	float scaled = ndl * s;
-	float band = floor(scaled);
-	float frac_part = scaled - band;
-	float lit = (band + smoothstep(0.5 - step_softness, 0.5 + step_softness, frac_part)) / s;
+	// Quantiza em `steps` níveis com borda suave (cel shading leve).
+	// steps - 1 intervalos: 2 níveis = sombra e luz, com a borda em ndl = 0.5.
+	float lit = 1.0;
+	if (steps > 1) {
+		float intervals = float(steps - 1);
+		float scaled = ndl * intervals;
+		float band = floor(scaled);
+		float frac_part = scaled - band;
+		lit = min((band + smoothstep(0.5 - step_softness, 0.5 + step_softness, frac_part)) / intervals, 1.0);
+	}
 	// Godot multiplica DIFFUSE_LIGHT pelo ALBEDO depois.
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(shadow_tint.rgb * 0.35, vec3(1.0), lit);
 	// Brilho de borda só do lado iluminado.

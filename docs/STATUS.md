@@ -5,7 +5,8 @@
 - Personagem placeholder: anda (WASD), corre (Shift), agacha (C), pulo baixo (Espaço). Movimento relativo à câmera.
 - Câmera alternável (V): distante e ombro, com colisão (`SpringArm3D`).
 - Shader toon base + contorno discreto; guia em `docs/ARTE.md`.
-- Testes: `.	oolsun_tests.ps1` (14 passando).
+- Testes: `.\tools\run_tests.ps1` (15 passando).
+un_tests.ps1` (15 passando).
 - Prints: `godot/tools/screenshot.gd` gera imagens da cena (ver `docs/img/`).
 
 **Antes:** M0 — Fundação concluído (repositório, projeto Godot, testes headless).

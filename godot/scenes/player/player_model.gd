@@ -37,10 +37,9 @@ func set_crouch(value: bool) -> void:
 	_crouch_target = 1.0 if value else 0.0
 
 
-## phase: fase do passo; speed01: 0 parado, 1 correndo; grounded: no chão.
-func animate(phase: float, speed01: float, grounded: bool) -> void:
-	var dt: float = get_process_delta_time()
-	_crouch_amount = move_toward(_crouch_amount, _crouch_target, dt * 6.0)
+## delta: passo de física; phase: fase do passo; speed01: 0 parado, 1 correndo.
+func animate(delta: float, phase: float, speed01: float, grounded: bool) -> void:
+	_crouch_amount = move_toward(_crouch_amount, _crouch_target, delta * 6.0)
 	var swing: float = sin(phase) * clampf(speed01 * 1.4, 0.0, 0.9)
 	if not grounded:
 		swing = 0.35

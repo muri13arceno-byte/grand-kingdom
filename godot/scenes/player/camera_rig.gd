@@ -11,6 +11,7 @@ const PAD_SENSITIVITY: float = 2.6  # radianos por segundo
 const PITCH_MIN: float = deg_to_rad(-65.0)
 const PITCH_MAX: float = deg_to_rad(35.0)
 const BLEND_SPEED: float = 8.0
+const SIDE_MARGIN: float = 0.3  # folga entre a câmera e a parede ao lado
 
 ## Braço, deslocamento lateral e altura de cada modo.
 const PRESETS: Dictionary[Mode, Dictionary] = {
@@ -40,7 +41,7 @@ func set_mode(new_mode: Mode, instant: bool = false) -> void:
 	if instant:
 		var p: Dictionary = PRESETS[mode]
 		_arm.spring_length = p["length"]
-		_arm.position = Vector3(p["side"], p["height"], 0)
+		_arm.position = Vector3(_safe_side(p["side"], p["height"]), p["height"], 0)
 	mode_changed.emit(mode)
 
 
@@ -80,4 +81,27 @@ func _process(delta: float) -> void:
 	var p: Dictionary = PRESETS[mode]
 	var t: float = 1.0 - exp(-BLEND_SPEED * delta)
 	_arm.spring_length = lerpf(_arm.spring_length, p["length"], t)
-	_arm.position = _arm.position.lerp(Vector3(p["side"], p["height"], 0), t)
+	var side: float = _safe_side(p["side"], p["height"])
+	_arm.position = _arm.position.lerp(Vector3(side, p["height"], 0), t)
+	# Se a parede chegou perto, encolhe na hora (sem esperar a suavização).
+	if absf(_arm.position.x) > absf(side):
+		_arm.position.x = side
+
+
+## Deslocamento lateral do ombro limitado por paredes: lança um raio do
+## centro do rig até o ponto desejado e para antes do que bater.
+func _safe_side(side: float, height: float) -> float:
+	if is_zero_approx(side) or not is_inside_tree():
+		return side
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if space == null:
+		return side
+	var from: Vector3 = _pitch.global_position + global_basis.y * height
+	var target: Vector3 = from + global_basis.x * (side + signf(side) * SIDE_MARGIN)
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, target, _arm.collision_mask)
+	query.hit_from_inside = true
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return side
+	var free: float = maxf(from.distance_to(hit["position"]) - SIDE_MARGIN, 0.0)
+	return signf(side) * minf(absf(side), free)

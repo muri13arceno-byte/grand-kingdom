@@ -204,6 +204,7 @@ func _house(parent: Node3D, pos: Vector3, yaw: float, roof_color: Color, footpri
 	_box(h, Vector3(0.7, 2.0, 0.7), Vector3(w * 0.28, top + 2.0, -d * 0.18), Palette.STONE)
 	# Colisão: corpo da casa + telhado aproximado.
 	_solid_box(h, Vector3(w + 0.2, top, d + 0.2), Vector3(0, top * 0.5, 0))
+	_solid_box(h, Vector3(w + 1.0, 2.8, d + 1.2), Vector3(0, top + 1.4, 0))
 
 
 func _cart(parent: Node3D, pos: Vector3, yaw: float) -> void:

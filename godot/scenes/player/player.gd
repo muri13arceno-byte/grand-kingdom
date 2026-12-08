@@ -99,4 +99,4 @@ func _physics_process(delta: float) -> void:
 		var want: float = atan2(horizontal.x, horizontal.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, want, 1.0 - exp(-TURN_SPEED * delta))
 	_walk_phase += delta * flat_speed * 2.2
-	_model.animate(_walk_phase, flat_speed / RUN_SPEED, is_on_floor())
+	_model.animate(delta, _walk_phase, flat_speed / RUN_SPEED, is_on_floor())

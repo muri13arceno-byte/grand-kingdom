@@ -113,3 +113,26 @@ func test_camera_spring_arm_collides_with_world_only() -> void:
 	var arm: SpringArm3D = player.get_node(^"CameraRig/Pitch/SpringArm3D")
 	check(arm.collision_mask & 1 != 0, "câmera deveria colidir com o mundo (camada 1)")
 	check(arm.collision_mask & player.collision_layer == 0, "câmera não pode colidir com o próprio jogador")
+
+
+func test_shoulder_offset_stops_at_wall() -> void:
+	var player: Player = _spawn(PLAYER) as Player
+	var rig: CameraRig = player.get_camera_rig()
+	# Parede logo à direita do jogador (o ombro fica à direita).
+	var wall: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(0.2, 6, 6)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0.45, 2, 0)
+	tree.root.add_child(wall)
+	_nodes.append(wall)
+	await tree.physics_frame
+	await tree.physics_frame
+	var side: float = rig.call("_safe_side", 0.55, 0.15)
+	check(side < 0.2, "ombro deveria encolher perto da parede, veio %.2f" % side)
+	wall.position = Vector3(5, 2, 0)
+	await tree.physics_frame
+	await tree.physics_frame
+	check(is_equal_approx(rig.call("_safe_side", 0.55, 0.15), 0.55), "sem parede o ombro fica inteiro")

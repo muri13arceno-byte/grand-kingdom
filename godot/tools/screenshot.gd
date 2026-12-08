@@ -13,11 +13,23 @@ func _run() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for i: int in 40:
 		await process_frame
-	root.get_viewport().get_texture().get_image().save_png(out_dir.path_join("m1_distante.png"))
+	if not _save(out_dir.path_join("m1_distante.png")):
+		return
 	var rig: CameraRig = main.get_node("Player").get_camera_rig()
 	rig.set_mode(CameraRig.Mode.SHOULDER, true)
 	rig.rotate_view(0.6, 0.0)
 	for i: int in 10:
 		await process_frame
-	root.get_viewport().get_texture().get_image().save_png(out_dir.path_join("m1_ombro.png"))
+	if not _save(out_dir.path_join("m1_ombro.png")):
+		return
 	quit(0)
+
+
+func _save(path: String) -> bool:
+	var err: Error = root.get_viewport().get_texture().get_image().save_png(path)
+	if err != OK:
+		printerr("Falhou ao salvar %s (erro %d)" % [path, err])
+		quit(1)
+		return false
+	print("Salvo: ", path)
+	return true
