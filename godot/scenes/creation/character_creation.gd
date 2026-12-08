@@ -565,7 +565,7 @@ func _build_summary() -> void:
 		b.toggle_mode = true
 		b.button_group = group
 		var slot_info: Dictionary = SaveSystem.slot_info(slot)
-		b.text = "Espaço %s\n%s" % [slot, slot_info.get("name", "vazio") if slot_info["exists"] else "vazio"]
+		b.text = "Espaço %s\n%s" % [slot, slot_info["name"] if slot_info["valid"] else ("save danificado" if slot_info["exists"] else "vazio")]
 		b.tooltip_text = "Vai substituir o save deste espaço" if slot_info["exists"] else ""
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.button_pressed = slot == chosen_slot

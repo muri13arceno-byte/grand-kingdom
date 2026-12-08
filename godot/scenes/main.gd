@@ -131,4 +131,9 @@ func _refresh_slots() -> void:
 	for slot: String in _slot_buttons:
 		var slot_info: Dictionary = SaveSystem.slot_info(slot)
 		var mark: String = " (atual)" if SaveSystem.current_slot == slot else ""
-		_slot_buttons[slot].text = "Espaço %s: %s%s" % [slot, slot_info["name"] if slot_info["exists"] else "vazio", mark]
+		var what: String = "vazio"
+		if slot_info["valid"]:
+			what = slot_info["name"]
+		elif slot_info["exists"]:
+			what = "save danificado (salvar substitui)"
+		_slot_buttons[slot].text = "Espaço %s: %s%s" % [slot, what, mark]

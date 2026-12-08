@@ -360,6 +360,10 @@ func test_pause_menu_saves_position() -> void:
 	main.call("set_menu_open", true)
 	check(tree.paused, "menu deveria pausar o jogo")
 	check(_saves().call("has_save", "auto"), "abrir o menu faz autosave")
+	_write("3", "isto não é json {")
+	main.call("_refresh_slots")
+	check(((main.get(&"_slot_buttons") as Dictionary)["3"] as Button).text.contains("danificado"),
+			"save quebrado aparece como danificado no menu")
 	check_eq(main.call("save_to", "1"), OK, "salvar pelo menu:")
 	var data: Dictionary = _saves().call("read_slot", "1")
 	check(data["state"].has("position"), "save sem a posição do jogador")
