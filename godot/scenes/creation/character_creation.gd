@@ -75,6 +75,8 @@ func _ready() -> void:
 		chosen_slot = _first_free_slot()
 	go_to_step(0)
 	_update_camera(1.0)
+	# Foco inicial para jogar com controle (o botão do título sumiu com a cena).
+	_focus_field(0)
 
 
 func _process(delta: float) -> void:
@@ -327,6 +329,8 @@ func _refresh_step() -> void:
 	_back.disabled = step == 0
 	_next.text = "Começar a jornada" if step == LAST_STEP else "Próximo"
 	_random.text = "Tudo aleatório" if step == LAST_STEP else "Aleatório"
+	# Se o foco estava num campo, volta para o mesmo lugar depois de remontar.
+	var focus_index: int = _focusables().find(get_viewport().gui_get_focus_owner())
 	for child: Node in _fields.get_children():
 		_fields.remove_child(child)
 		child.queue_free()
@@ -336,6 +340,26 @@ func _refresh_step() -> void:
 		for field: StringName in info["fields"]:
 			_fields.add_child(_field_row(field))
 	_refresh_info()
+	if focus_index >= 0:
+		_focus_field(focus_index)
+
+
+## Controles dos campos da etapa que podem receber foco, na ordem da tela.
+func _focusables() -> Array[Control]:
+	var out: Array[Control] = []
+	for node: Node in _fields.find_children("*", "Control", true, false):
+		var c: Control = node as Control
+		if c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree():
+			if c is BaseButton and (c as BaseButton).disabled:
+				continue
+			out.append(c)
+	return out
+
+
+func _focus_field(index: int) -> void:
+	var list: Array[Control] = _focusables()
+	var target: Control = _next if list.is_empty() else list[clampi(index, 0, list.size() - 1)]
+	UiTheme.focus_later(target)
 
 
 func _refresh_info() -> void:

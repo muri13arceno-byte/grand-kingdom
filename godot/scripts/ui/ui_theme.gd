@@ -131,3 +131,14 @@ static func small_label(text: String, size: int = 16, color: Color = INK_SOFT) -
 	l.add_theme_font_size_override(&"font_size", size)
 	l.add_theme_color_override(&"font_color", color)
 	return l
+
+
+## Dá foco no próximo quadro (para jogar com controle), se o controle ainda
+## estiver na tela até lá.
+static func focus_later(target: Control) -> void:
+	_grab.call_deferred(target)
+
+
+static func _grab(target: Control) -> void:
+	if is_instance_valid(target) and target.is_inside_tree() and target.is_visible_in_tree():
+		target.grab_focus()

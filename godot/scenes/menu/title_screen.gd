@@ -17,6 +17,7 @@ var _slots_panel: PanelContainer
 var _slots_list: VBoxContainer
 var _continue: Button
 var _status: Label
+var _back_btn: Button
 
 
 func _ready() -> void:
@@ -42,7 +43,7 @@ func latest_slot() -> String:
 	var best: String = ""
 	var best_time: int = -1
 	for slot: String in SaveSystem.all_slots():
-		var data: Dictionary = SaveSystem.read_slot(slot)
+		var data: Dictionary = SaveSystem.read_valid(slot)
 		if data.is_empty():
 			continue
 		var when: int = int(data.get("saved_at", 0)) if data.get("saved_at") is float or data.get("saved_at") is int else 0
@@ -76,6 +77,19 @@ func show_slots(visible_now: bool) -> void:
 	_menu.visible = not visible_now
 	if visible_now:
 		_fill_slots()
+	else:
+		_focus_first(_menu)
+
+
+## Foco no primeiro botão ativo e visível (para jogar com controle).
+func _focus_first(parent: Node) -> void:
+	for b: Node in parent.find_children("*", "Button", true, false):
+		var button: Button = b as Button
+		if button.visible and not button.disabled and not button.is_queued_for_deletion():
+			UiTheme.focus_later(button)
+			return
+	if _back_btn != null:
+		UiTheme.focus_later(_back_btn)
 
 
 func _build_ui() -> void:
@@ -133,7 +147,8 @@ func _build_ui() -> void:
 	_slots_list = VBoxContainer.new()
 	_slots_list.add_theme_constant_override(&"separation", 8)
 	sv.add_child(_slots_list)
-	sv.add_child(_big_button("Voltar", show_slots.bind(false)))
+	_back_btn = _big_button("Voltar", show_slots.bind(false))
+	sv.add_child(_back_btn)
 
 	_status = UiTheme.small_label("", 16, UiTheme.DANGER)
 	v.add_child(_status)
@@ -153,9 +168,12 @@ func _fill_slots() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		var label: String = "Automático" if slot == SaveSystem.AUTO else "Espaço %s" % slot
-		if slot_info["exists"]:
+		if slot_info["valid"]:
 			b.text = "%s · %s · dia %d\n%s" % [label, slot_info["name"], slot_info["day"], slot_info["saved_at"]]
 			b.pressed.connect(load_game.bind(slot))
+		elif slot_info["exists"]:
+			b.text = "%s · save danificado ou de versão mais nova" % label
+			b.disabled = true
 		else:
 			b.text = "%s · vazio" % label
 			b.disabled = true
@@ -172,6 +190,7 @@ func _fill_slots() -> void:
 				_continue.disabled = latest_slot().is_empty()
 				_fill_slots())
 			row.add_child(del)
+	_focus_first(_slots_list)
 
 
 func _big_button(text: String, action: Callable) -> Button:

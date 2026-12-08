@@ -4,6 +4,7 @@ extends Node3D
 ## Sem jogo começado (abriu a cena direto), começa com o Murilo.
 
 const TITLE_SCENE: String = "res://scenes/menu/title_screen.tscn"
+const AUTOSAVE_SECONDS: float = 300.0
 
 @onready var _player: Player = $Player
 @onready var _mode_label: Label = $UI/Help/Mode
@@ -26,6 +27,13 @@ func _ready() -> void:
 	rig.mode_changed.connect(_on_camera_mode_changed)
 	_on_camera_mode_changed(rig.mode)
 	_build_pause_menu()
+	var timer: Timer = Timer.new()
+	timer.name = "AutosaveTimer"
+	timer.wait_time = AUTOSAVE_SECONDS
+	timer.process_mode = Node.PROCESS_MODE_PAUSABLE
+	timer.timeout.connect(autosave)
+	add_child(timer)
+	timer.start()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	EventBus.game_started.emit()
@@ -46,6 +54,7 @@ func set_menu_open(open: bool) -> void:
 	GameState.set_paused(open)
 	_pause_status.text = ""
 	if open:
+		autosave()
 		_refresh_slots()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		(_pause.find_child("Continue", true, false) as Button).grab_focus()
@@ -62,7 +71,14 @@ func save_to(slot: String) -> Error:
 	return err
 
 
+## Ponto de autosave: abrir o menu, voltar ao título e a cada 5 minutos de jogo.
+func autosave() -> Error:
+	GameState.player_position = _player.global_position
+	return SaveSystem.autosave()
+
+
 func _back_to_title() -> void:
+	autosave()
 	GameState.set_paused(false)
 	get_tree().change_scene_to_file(TITLE_SCENE)
 

@@ -302,7 +302,12 @@ func _paint_skin(body: ClothBuilder.Body, face: Dictionary) -> void:
 	var skin: Color = _skin_color()
 	var hair: Color = _hair_color()
 	# Cor de vértice multiplica a cor já em espaço linear: a razão tem que ser linear.
-	var tint: Color = _ratio(hair.lerp(skin, 0.25), skin)
+	# Ela só escurece; se o cabelo for mais claro que a pele (loiro ou branco em
+	# pele escura), a barba vira uma sombra da própria pele puxada para o cabelo.
+	var target: Color = hair.lerp(skin, 0.25)
+	if target.get_luminance() > skin.get_luminance() * 0.8:
+		target = skin.darkened(0.3).lerp(hair, 0.15)
+	var tint: Color = _ratio(target, skin)
 	var nose: Vector3 = face["nose"]
 	var mouth: Vector3 = face["mouth"]
 	var head_y: float = face["head_y"]

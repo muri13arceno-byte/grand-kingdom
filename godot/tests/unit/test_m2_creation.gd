@@ -247,6 +247,24 @@ func test_newer_or_broken_save_is_refused() -> void:
 	check_eq(_saves().call("load_slot", "2"), ERR_FILE_CORRUPT, "arquivo quebrado:")
 	_write("3", JSON.stringify({"version": 1, "sheet": [], "state": {}}))
 	check_eq(_saves().call("load_slot", "3"), ERR_FILE_CORRUPT, "ficha de tipo errado:")
+	_write("auto", JSON.stringify({"version": 1}))
+	check_eq(_saves().call("load_slot", "auto"), ERR_FILE_CORRUPT, "save sem ficha nem estado:")
+	var info: Dictionary = _saves().call("slot_info", "3")
+	check(info["exists"] and not info["valid"], "save quebrado tem que poder ser apagado, mas não carregado")
+
+
+func test_save_keeps_backup_during_swap() -> void:
+	_gs().call("start_new_game", CharacterOptions.murilo())
+	check_eq(_saves().call("save_slot", "1"), OK, "primeiro save:")
+	# Simula a troca parada no meio: o save antigo virou .bak e o novo não entrou.
+	DirAccess.rename_absolute(TEST_DIR.path_join("slot_1.json"), TEST_DIR.path_join("slot_1.json.bak"))
+	check(_saves().call("has_save", "1"), "o .bak conta como save")
+	_gs().call("reset")
+	check_eq(_saves().call("load_slot", "1"), OK, "carregar pelo .bak:")
+	check_eq(_saves().call("save_slot", "1"), OK, "salvar de novo:")
+	check(not FileAccess.file_exists(TEST_DIR.path_join("slot_1.json.bak")), "o .bak some depois de um save bom")
+	check_eq(_saves().call("delete_slot", "1"), OK, "apagar:")
+	check(not _saves().call("has_save", "1"), "apagar leva o .bak junto")
 
 
 # ---------------------------------------------------------------- telas
@@ -328,6 +346,8 @@ func test_title_screen_continue_and_slots() -> void:
 	_gs().call("start_new_game", CharacterOptions.murilo())
 	_saves().call("save_slot", "2")
 	check_eq(t.call("latest_slot"), "2", "save mais recente:")
+	_write("3", JSON.stringify({"version": 1, "saved_at": 9999999999, "sheet": [], "state": {}}))
+	check_eq(t.call("latest_slot"), "2", "save quebrado mais novo não ganha:")
 	_gs().call("reset")
 	check_eq(t.call("load_game", "2"), OK, "carregar pelo título:")
 	check_eq((_gs().get(&"sheet") as CharacterSheet).first_name, "Murilo", "ficha carregada:")
@@ -339,6 +359,7 @@ func test_pause_menu_saves_position() -> void:
 	await tree.process_frame
 	main.call("set_menu_open", true)
 	check(tree.paused, "menu deveria pausar o jogo")
+	check(_saves().call("has_save", "auto"), "abrir o menu faz autosave")
 	check_eq(main.call("save_to", "1"), OK, "salvar pelo menu:")
 	var data: Dictionary = _saves().call("read_slot", "1")
 	check(data["state"].has("position"), "save sem a posição do jogador")

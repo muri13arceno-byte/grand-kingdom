@@ -33,12 +33,19 @@ func slot_path(slot: String) -> String:
 	return base_dir.path_join("slot_%s.json" % slot)
 
 
+func backup_path(slot: String) -> String:
+	return slot_path(slot) + ".bak"
+
+
+## Existe arquivo no slot (mesmo que esteja quebrado).
 func has_save(slot: String) -> bool:
-	return is_valid_slot(slot) and FileAccess.file_exists(slot_path(slot))
+	return is_valid_slot(slot) and (FileAccess.file_exists(slot_path(slot)) \
+			or FileAccess.file_exists(backup_path(slot)))
 
 
-## Salva o GameState atual. Grava num arquivo temporário e troca no fim,
-## para um save pela metade nunca apagar o anterior.
+## Salva o GameState atual. Grava num arquivo temporário e só troca se a
+## gravação deu certo. O save antigo vira ".bak" durante a troca (no Windows o
+## Godot apaga o destino antes de renomear), então sempre sobra um save inteiro.
 func save_slot(slot: String) -> Error:
 	if not is_valid_slot(slot):
 		return ERR_INVALID_PARAMETER
@@ -57,11 +64,26 @@ func save_slot(slot: String) -> Error:
 	var file: FileAccess = FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_string(JSON.stringify(data, "\t"))
+	var wrote: bool = file.store_string(JSON.stringify(data, "\t"))
+	var write_err: Error = file.get_error()
 	file.close()
-	err = DirAccess.rename_absolute(tmp, slot_path(slot))
+	if not wrote or write_err != OK:
+		DirAccess.remove_absolute(tmp)
+		return write_err if write_err != OK else ERR_FILE_CANT_WRITE
+	var path: String = slot_path(slot)
+	var bak: String = backup_path(slot)
+	if FileAccess.file_exists(path):
+		err = DirAccess.rename_absolute(path, bak)
+		if err != OK:
+			DirAccess.remove_absolute(tmp)
+			return err
+	err = DirAccess.rename_absolute(tmp, path)
 	if err != OK:
+		if FileAccess.file_exists(bak):
+			DirAccess.rename_absolute(bak, path)
 		return err
+	if FileAccess.file_exists(bak):
+		DirAccess.remove_absolute(bak)
 	if slot != AUTO:
 		current_slot = slot
 	saved.emit(slot)
@@ -73,43 +95,62 @@ func autosave() -> Error:
 
 
 ## Lê o arquivo e devolve os dados já migrados ({} se não der).
+## Se a troca do arquivo parou no meio, lê o ".bak".
 func read_slot(slot: String) -> Dictionary:
 	if not has_save(slot):
 		return {}
-	var text: String = FileAccess.get_file_as_string(slot_path(slot))
+	var path: String = slot_path(slot)
+	if not FileAccess.file_exists(path):
+		path = backup_path(slot)
+	var text: String = FileAccess.get_file_as_string(path)
 	var json: JSON = JSON.new()
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return {}
 	return migrate(json.data)
 
 
+## Dados do slot só se der para carregar ({} se faltar ficha, nome ou estado).
+func read_valid(slot: String) -> Dictionary:
+	var data: Dictionary = read_slot(slot)
+	return data if is_loadable(data) else {}
+
+
+## Save completo: ficha com nome e estado, ambos dicionários.
+static func is_loadable(data: Dictionary) -> bool:
+	var sheet_data: Variant = data.get("sheet")
+	var state: Variant = data.get("state")
+	if not sheet_data is Dictionary or not state is Dictionary:
+		return false
+	if (sheet_data as Dictionary).is_empty():
+		return false
+	return not CharacterSheet.from_dict(sheet_data).first_name.strip_edges().is_empty()
+
+
 ## Carrega o slot no GameState.
 func load_slot(slot: String) -> Error:
 	if not has_save(slot):
 		return ERR_FILE_NOT_FOUND
-	var data: Dictionary = read_slot(slot)
+	var data: Dictionary = read_valid(slot)
 	if data.is_empty():
 		return ERR_FILE_CORRUPT
-	var sheet_data: Variant = data.get("sheet", {})
-	var state: Variant = data.get("state", {})
-	if not sheet_data is Dictionary or not state is Dictionary:
-		return ERR_FILE_CORRUPT
-	GameState.from_dict(state, CharacterSheet.from_dict(sheet_data))
+	GameState.from_dict(data["state"], CharacterSheet.from_dict(data["sheet"]))
 	current_slot = slot if slot != AUTO else current_slot
 	loaded.emit(slot)
 	return OK
 
 
-## Resumo para a tela de carregar: nome, dia e data.
+## Resumo para a tela de carregar: nome, dia e data. "exists" diz se há
+## arquivo (dá para apagar); "valid" diz se dá para carregar.
 func slot_info(slot: String) -> Dictionary:
-	var data: Dictionary = read_slot(slot)
+	var data: Dictionary = read_valid(slot)
 	if data.is_empty():
-		return {"exists": false}
-	var sheet: CharacterSheet = CharacterSheet.from_dict(data.get("sheet", {}) if data.get("sheet") is Dictionary else {})
-	var state: Dictionary = data.get("state", {}) if data.get("state") is Dictionary else {}
+		return {"exists": has_save(slot), "valid": false}
+	var sheet: CharacterSheet = CharacterSheet.from_dict(data["sheet"])
+	var state: Dictionary = data["state"]
 	var when: int = int(data.get("saved_at", 0)) if data.get("saved_at") is float or data.get("saved_at") is int else 0
 	return {
 		"exists": true,
+		"valid": true,
 		"name": sheet.full_name(),
 		"day": int(state.get("day", 1)) if state.get("day") is float or state.get("day") is int else 1,
 		"saved_at": Time.get_datetime_string_from_unix_time(when, true) if when > 0 else "",
@@ -121,7 +162,13 @@ func delete_slot(slot: String) -> Error:
 		return ERR_FILE_NOT_FOUND
 	if current_slot == slot:
 		current_slot = ""
-	return DirAccess.remove_absolute(slot_path(slot))
+	var err: Error = OK
+	for path: String in [slot_path(slot), backup_path(slot), slot_path(slot) + ".tmp"]:
+		if FileAccess.file_exists(path):
+			var e: Error = DirAccess.remove_absolute(path)
+			if e != OK:
+				err = e
+	return err
 
 
 ## Atualiza saves antigos, um passo por versão. Save de versão mais nova

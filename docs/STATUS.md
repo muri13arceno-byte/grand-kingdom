@@ -8,7 +8,7 @@
 - Opções impossíveis ficam travadas com o motivo (ex.: "Veterano" pede 20 anos; "Fita da irmã" pede irmãos).
 - Ficha final em pergaminho com a história em uma frase. O Murilo da lore é o padrão (`godot/data/characters/murilo_corvaz.tres`).
 - **Save/load**: 3 espaços + autosave, arquivo JSON com versão e migração (save antigo v0 abre normal; save de versão mais nova ou quebrado é recusado sem travar). **Esc** no jogo abre o menu com salvar.
-- Testes: `.	oolsun_tests.ps1` (43 passando).
+- Testes: `.\tools\run_tests.ps1` (44 passando). Autosave ao abrir o menu (Esc), ao voltar ao título e a cada 5 minutos.
 - Prints: `godot/tools/creation_shot.gd` (título e etapas) e `godot/tools/lineup_shot.gd` (5 personagens aleatórios). Imagens em `docs/img/m2_*.png`.
 
 **Antes:**
