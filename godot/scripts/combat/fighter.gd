@@ -30,6 +30,8 @@ signal skill_used(skill: StringName, xp: float)
 @export_range(1, 10) var forca: int = 5
 @export_range(1, 10) var vigor: int = 5
 @export_range(0, 100) var esgrima: int = 0
+## Bloqueio automático: segurar o bloqueio defende qualquer lado (o jogador usa).
+@export var auto_block: bool = false
 ## Nó que dá a frente do lutador (+Z local). Vazio = o corpo pai.
 @export var facing_node: Node3D
 
@@ -193,6 +195,8 @@ func receive_attack(attacker: Fighter, dir: int, hold: float = 0.0) -> CombatRul
 	var w: WeaponData = attacker.weapon
 	var cost: float = CombatRules.COST_BLOCK * w.weight_factor()
 	var my_block: int = block_dir if state == State.BLOCK else -1
+	if state == State.BLOCK and auto_block:
+		my_block = CombatRules.incoming_side(dir)
 	var result: CombatRules.Result = CombatRules.resolve(dir, my_block, block_age, stamina, cost, esgrima)
 	var amount: int = 0
 	var type: CombatRules.DmgType = w.type_for(dir)

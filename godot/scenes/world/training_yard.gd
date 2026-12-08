@@ -2,8 +2,8 @@ class_name TrainingYard
 extends Node3D
 ## Pátio das Levas (canto de treino): chão de terra batida, cerca, postes de
 ## treino, armeiro com espadas de madeira e o Mestre Dagan.
-## Também cuida do duelo de treino: E perto do Dagan começa; melhor de 3
-## rodadas; perder não acaba o jogo, mas ele lembra (flags no GameState).
+## Também cuida do duelo de treino: E perto do Dagan começa; uma rodada,
+## até alguém cair; perder não acaba o jogo, mas ele lembra (flags no GameState).
 ## Gerado por código, como o resto do cenário (village_stage.gd).
 
 enum Phase { IDLE, INTRO, FIGHT, ROUND_END, OUTRO }
@@ -12,7 +12,7 @@ const HALF: float = 8.0
 const TALK_DISTANCE: float = 2.8
 ## Sair deste raio no meio da luta = fugir (perde o duelo).
 const LEAVE_DISTANCE: float = 11.0
-const ROUNDS_TO_WIN: int = 2
+const ROUNDS_TO_WIN: int = 1
 const INTRO_TIME: float = 3.2
 const ROUND_PAUSE: float = 2.6
 const OUTRO_TIME: float = 4.5
@@ -78,7 +78,7 @@ func start_duel() -> void:
 	score_changed.emit(0, 0)
 	_set_prompt("")
 	var count: int = int(_state_flag(&"dagan_duelos", 0))
-	var intro: String = "Pega a espada. Madeira não corta, mas quebra dente. Três rodadas: quem cair duas vezes perde."
+	var intro: String = "Pega a espada. Madeira não corta, mas quebra dente. Quem cair primeiro perde."
 	if count > 0:
 		intro = "De novo? Bom. Quem volta aprende."
 	_line("Mestre Dagan", intro, INTRO_TIME)
@@ -165,9 +165,9 @@ func _finish(result: String) -> void:
 	var text: String
 	match result:
 		"venceu":
-			text = "Ganhou de um velho de um olho só, com espada de pau. Na frente ninguém vai te dar três rodadas."
+			text = "Ganhou de um velho de um olho só, com espada de pau. Na frente ninguém vai te dar uma segunda chance."
 		"perdeu":
-			text = "Morreu duas vezes antes do almoço. O herói é o primeiro a morrer. Volta amanhã."
+			text = "Morreu antes do almoço. O herói é o primeiro a morrer. Volta amanhã."
 		_:
 			text = "Fugiu. Lá no vau, quem foge leva a lança nas costas. Vou lembrar."
 	_line("Mestre Dagan", text, OUTRO_TIME)

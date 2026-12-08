@@ -112,7 +112,7 @@ func set_enemy(f: Fighter) -> void:
 
 
 func set_score(mine: int, theirs: int) -> void:
-	_score.text = "Rodadas: você %d × %d %s" % [mine, theirs, enemy.display_name if enemy != null else ""]
+	_score.text = "Você %d × %d %s" % [mine, theirs, enemy.display_name if enemy != null else ""]
 
 
 func show_line(speaker: String, text: String, seconds: float) -> void:
@@ -175,7 +175,7 @@ func _draw() -> void:
 		threat = CombatRules.incoming_side(enemy.attack_dir)
 	for d: int in [CombatRules.Dir.UP, CombatRules.Dir.DOWN, CombatRules.Dir.LEFT, CombatRules.Dir.RIGHT]:
 		var col: Color = COL_IDLE
-		if f.is_blocking() and f.block_dir == d:
+		if f.is_blocking() and (f.auto_block or f.block_dir == d):
 			col = COL_BLOCK
 		elif d == player.aim_dir:
 			col = COL_AIM

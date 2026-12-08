@@ -28,7 +28,7 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 
 Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **E** interagir · **Esc** menu (continuar, salvar, voltar ao título). Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
 
-Combate: **mexa o mouse** para escolher a direção (cima, baixo, esquerda, direita) · **clique esquerdo** ataca (segure para armar mais forte) · **clique direito** bloqueia o lado escolhido · **F** chuta. Controle: RB ataca, LB bloqueia, Y chuta, analógico direito escolhe a direção no duelo. O duelo de treino é com o Mestre Dagan, no pátio à esquerda da estrada (**E** perto dele).
+Combate: **mexa o mouse** para escolher a direção (cima, baixo, esquerda, direita) · **clique esquerdo** ataca (segure para armar mais forte) · **clique direito** bloqueia (qualquer lado) · **F** chuta. Controle: RB ataca, LB bloqueia, Y chuta, analógico direito escolhe a direção no duelo. O duelo de treino é com o Mestre Dagan, no pátio à esquerda da estrada (**E** perto dele).
 
 ## Como rodar os testes
 

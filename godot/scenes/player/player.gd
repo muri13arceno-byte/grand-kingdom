@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## Personagem jogável (Murilo, ver PlayerModel): anda, corre, agacha e dá um pulo baixo.
 ## O movimento é relativo à câmera; só o modelo gira, o corpo físico não.
 ## Combate (M3): a direção do golpe e do bloqueio sai do movimento do mouse
-## (ou do analógico direito); clique esquerdo ataca, direito bloqueia, F chuta.
+## (ou do analógico direito); clique esquerdo ataca, direito bloqueia (qualquer
+## lado: bloqueio automático), F chuta.
 
 const WALK_SPEED: float = 3.2
 const RUN_SPEED: float = 6.5

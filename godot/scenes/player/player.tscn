@@ -52,3 +52,4 @@ script = ExtResource("4_outline")
 script = ExtResource("5_fighter")
 weapon = ExtResource("6_weapon")
 display_name = "Você"
+auto_block = true
