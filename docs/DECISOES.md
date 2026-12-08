@@ -18,5 +18,5 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
 - Input map: `move_*`, `look_*`, `sprint`, `jump`, `interact`, `attack`, `block`, `camera_toggle` (V), `pause` (Esc), com teclado/mouse e controle.
 - Testes: `godot/tests/unit/test_*.gd` estendem `TestCase`; `tools/run_tests.ps1` roda tudo headless e falha também em `SCRIPT ERROR`.
 - Arquivos `.uid` do Godot vão para o git (recomendação do Godot 4.4+).
-- `PROMPT-GRAND-KINGDOM.md` fica **fora do git** por enquanto (brief pessoal; a lore já está em `docs/lore/`). Pendente confirmação do usuário.
+- `PROMPT-GRAND-KINGDOM.md` fica **fora do git** por enquanto (brief pessoal; a lore já está em `docs/lore/`). Confirmado pelo usuário em 2026-12-08.
 - Identidade git local: nome `murilao`, e-mail noreply do GitHub (não expõe o e-mail pessoal).
