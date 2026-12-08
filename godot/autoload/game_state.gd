@@ -19,6 +19,8 @@ var quests: Array[Dictionary] = []
 ## Onde o jogador estava ao salvar (null = ponto inicial da cena).
 var player_position: Variant = null
 var _flags: Dictionary[StringName, Variant] = {}
+## Prática acumulada por habilidade (sobe pelo uso: ver train_skill).
+var skill_xp: Dictionary[StringName, float] = {}
 
 
 func reset() -> void:
@@ -34,6 +36,7 @@ func reset() -> void:
 	quests.clear()
 	player_position = null
 	_flags.clear()
+	skill_xp.clear()
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -52,6 +55,28 @@ func start_new_game(new_sheet: CharacterSheet) -> void:
 	if d["can_read"]:
 		set_flag(&"sabe_ler", true)
 	EventBus.coins_changed.emit(coins)
+
+
+## Prática para subir um ponto: fica mais difícil quanto mais alto o nível.
+static func xp_for_next(level: int) -> float:
+	return 6.0 + level * 0.6
+
+
+## Habilidade sobe pelo uso: cada ação soma prática; prática cheia = +1 ponto (até 100).
+## Retorna quantos pontos subiram.
+func train_skill(skill: StringName, xp: float) -> int:
+	if not skills.has(skill) or xp <= 0.0:
+		return 0
+	var gained: int = 0
+	var acc: float = skill_xp.get(skill, 0.0) + xp
+	while skills[skill] < 100 and acc >= xp_for_next(skills[skill]):
+		acc -= xp_for_next(skills[skill])
+		skills[skill] += 1
+		gained += 1
+	skill_xp[skill] = acc if skills[skill] < 100 else 0.0
+	if gained > 0:
+		EventBus.skill_raised.emit(skill, skills[skill])
+	return gained
 
 
 func set_flag(flag: StringName, value: Variant = true) -> void:
@@ -98,6 +123,7 @@ func to_dict() -> Dictionary:
 		"attributes": _str_keys(attributes), "skills": _str_keys(skills),
 		"items": items.duplicate(), "reputation": _str_keys(reputation),
 		"quests": quests.duplicate(true), "flags": flags,
+		"skill_xp": _str_keys(skill_xp),
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -127,6 +153,11 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 			var v: Variant = flags[f]
 			if v is bool or v is int or v is float or v is String:
 				_flags[StringName(str(f))] = v
+	var xp: Variant = data.get("skill_xp", {})
+	if xp is Dictionary:
+		for k: Variant in xp:
+			if (xp[k] is int or xp[k] is float) and float(xp[k]) >= 0.0:
+				skill_xp[StringName(str(k))] = float(xp[k])
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

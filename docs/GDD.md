@@ -47,9 +47,9 @@ Você chega ao **Pátio das Levas, em Aldermarch (Valdória)**, como ninguém. C
 | Shader toon e cena de estilo | cel shading em degraus, névoa de distância | M1 |
 | Criação de personagem | 11 etapas, prévia 3D, ficha em pergaminho → `CharacterSheet` | M2 |
 | Save/Load | 3 slots + autosave em JSON, versão com migração | M2 |
-| Combate a pé | 4 direções, bloqueio, aparar, chute, stamina, dano por tipo (corte/perfuração/impacto) | M3 |
+| Combate a pé | 4 direções pelo mouse, bloqueio direcional, aparar, finta, chute, stamina, dano por tipo (corte/perfuração/impacto); duelo de treino com o Mestre Dagan | M3 ✓ |
 | Ferimentos | sangramento, ossos, infecção, cicatrizes permanentes, curandeiros | M4 |
-| Habilidades por uso | Esgrima, Montaria, Arco, Liderança, Fala, Comércio, Medicina, Furtividade | M3 |
+| Habilidades por uso | Esgrima, Montaria, Arco, Liderança, Fala, Comércio, Medicina, Furtividade (Esgrima já sobe no M3) | M3 |
 | Inventário e equipamento | peso, durabilidade, conserto | M4 |
 | Diálogos e escolhas | árvores escritas com variações; sempre 4 falas com ícones de impacto; memória dos NPCs | M5 |
 | Missões e diário | principal, pessoais, facção, geradas | M5 |

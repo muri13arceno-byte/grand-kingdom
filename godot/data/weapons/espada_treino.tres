@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"espada_treino"
+display_name = "Espada de treino (madeira)"
+reach = 1.7
+weight = 1.2
+speed = 1.0
+swing_type = 2
+swing_damage = 18.0
+thrust_type = 2
+thrust_damage = 14.0
+blade_length = 0.8
+blade_color = Color(0.62, 0.45, 0.27, 1)
+grip_color = Color(0.29, 0.19, 0.12, 1)

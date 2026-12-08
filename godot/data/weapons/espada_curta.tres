@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"espada_curta"
+display_name = "Espada curta de ferro"
+reach = 1.65
+weight = 1.1
+speed = 1.05
+swing_type = 0
+swing_damage = 32.0
+thrust_type = 1
+thrust_damage = 28.0
+blade_length = 0.72
+blade_color = Color(0.79, 0.81, 0.84, 1)
+grip_color = Color(0.35, 0.23, 0.14, 1)

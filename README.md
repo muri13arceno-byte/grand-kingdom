@@ -11,9 +11,10 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 |---|---|
 | `godot/` | Projeto Godot (abra o `project.godot`) |
 | `godot/autoload/` | `EventBus` (sinais globais), `GameState` (estado do jogo) e `SaveSystem` (saves) |
-| `godot/scenes/` | Título (`menu/`), criação (`creation/`), cena do jogo (`main`), cenário (`world/`) e jogador (`player/`) |
+| `godot/scenes/` | Título (`menu/`), criação (`creation/`), cena do jogo (`main`), cenário e pátio de treino (`world/`), jogador (`player/`), NPCs (`npc/`) e HUD (`ui/`) |
+| `godot/scripts/combat/` | Regras do combate (`CombatRules`), lutador (`Fighter`), armas (`WeaponData`) e pose de combate por IK |
 | `godot/scripts/character/` | Ficha (`CharacterSheet`) e opções/regras da criação (`CharacterOptions`) |
-| `godot/data/` | Dados prontos (ficha do Murilo) |
+| `godot/data/` | Dados prontos (ficha do Murilo, armas) |
 | `godot/shaders/` | Shader toon e contorno |
 | `godot/tests/` | Testes headless |
 | `docs/` | GDD, ARTE, ROADMAP, DECISOES, STATUS, LICENCAS e lore |
@@ -25,7 +26,9 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 1. Abra o Godot 4.7.2 e importe `godot/project.godot`.
 2. Aperte F5. Abre a tela de título: **Novo jogo** leva à criação de personagem (11 etapas); **Continuar/Carregar** abre um save.
 
-Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **Esc** menu (continuar, salvar, voltar ao título). Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
+Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **E** interagir · **Esc** menu (continuar, salvar, voltar ao título). Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
+
+Combate: **mexa o mouse** para escolher a direção (cima, baixo, esquerda, direita) · **clique esquerdo** ataca (segure para armar mais forte) · **clique direito** bloqueia o lado escolhido · **F** chuta. Controle: RB ataca, LB bloqueia, Y chuta, analógico direito escolhe a direção no duelo. O duelo de treino é com o Mestre Dagan, no pátio à esquerda da estrada (**E** perto dele).
 
 ## Como rodar os testes
 

@@ -31,8 +31,11 @@ const JOG_NATIVE: float = 5.36
 const SPRINT_NATIVE: float = 8.25
 const CROUCH_NATIVE: float = 0.75
 
-const LOOPING: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd"]
-const ONE_SHOT: Array[String] = ["Jump"]
+const LOOPING: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle"]
+const ONE_SHOT: Array[String] = ["Jump", "Hit_Chest", "Death01"]
+## Ossos em que a guarda de combate (Sword_Idle) vale: os dois braços, a partir
+## das clavículas. O tronco e a cabeça ficam da locomoção (a guarda curvava demais).
+const STANCE_ROOTS: Array[String] = ["clavicle_l", "clavicle_r"]
 
 const HEAD_SCALE: float = 1.16
 const HAND_SCALE: float = 1.12
@@ -47,6 +50,9 @@ const BUILD_SLIM: Dictionary[StringName, float] = {&"magro": 1.0, &"medio": 0.6,
 ## Animações adaptadas a cada corpo (lidas uma vez só por corpo).
 static var _libraries: Dictionary[StringName, AnimationLibrary] = {}
 
+## Emitido depois de remontar o corpo (esqueleto novo).
+signal rebuilt
+
 ## Ficha usada. Troque com apply_sheet() para remontar o corpo.
 var sheet: CharacterSheet
 var skeleton: Skeleton3D
@@ -56,6 +62,9 @@ var _crouch_amount: float = 0.0
 var _crouch_target: float = 0.0
 var _air_amount: float = 0.0
 var _was_grounded: bool = true
+var _stance: float = 0.0
+var _down_amount: float = 0.0
+var _down_target: float = 0.0
 
 
 func _ready() -> void:
@@ -94,6 +103,7 @@ func _build() -> void:
 	if sheet.build == &"atarracado":
 		body_root.scale *= Vector3(1.06, 1.0, 1.06)
 	_setup_animation(body_root, sex)
+	rebuilt.emit()
 
 
 # ---------------------------------------------------------------- visual
@@ -350,6 +360,16 @@ func _add_marks(body: ClothBuilder.Body, face: Dictionary) -> void:
 			&"pinta":
 				_mark(body, Vector2(0.03, mouth.y + 0.006), Vector3(0.0045, 0.0045, 0.0015), 0.0,
 						material(Color("#3A2620")), "Mole")
+			# Marcas de NPC (não aparecem na criação): tapa-olho e cicatriz do olho esquerdo.
+			&"tapa_olho":
+				var leather: ShaderMaterial = material(Color("#2B1E18"), Palette.SHADOW_TINT, 0.2)
+				var ex: float = absf(eye.x)
+				_mark(body, Vector2(ex, eye.y), Vector3(0.019, 0.016, 0.005), 0.0, leather, "EyePatch", 0.004)
+				_mark(body, Vector2(ex + 0.03, eye.y + 0.022), Vector3(0.0035, 0.026, 0.002), -1.0, leather, "PatchStrap", 0.002)
+				_mark(body, Vector2(0.0, eye.y + 0.04), Vector3(0.0035, 0.05, 0.002), 1.35, leather, "PatchBand", 0.002)
+			&"cicatriz_olho":
+				_mark(body, Vector2(absf(eye.x) + 0.006, eye.y - 0.05), Vector3(0.003, 0.034, 0.001), 0.12,
+						material(skin.lightened(0.14).lerp(Color("#D98C8C"), 0.3)), "ScarEye")
 
 
 func _mark(body: ClothBuilder.Body, at: Vector2, radii: Vector3, tilt: float, mat: Material,
@@ -517,12 +537,34 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	tree_root.add_node(&"air_seek", AnimationNodeTimeSeek.new())
 	tree_root.add_node(&"air_mix", AnimationNodeBlend2.new())
 	tree_root.add_node(&"speed", AnimationNodeTimeScale.new())
+	# Combate: guarda (Sword_Idle) só no tronco, reação a golpe e queda.
+	var stance_mix: AnimationNodeBlend2 = AnimationNodeBlend2.new()
+	stance_mix.filter_enabled = true
+	for path: NodePath in _upper_body_paths(player):
+		stance_mix.set_filter_path(path, true)
+	tree_root.add_node(&"stance_mix", stance_mix)
+	tree_root.add_node(&"stance", _clip("Sword_Idle"))
+	var hit: AnimationNodeOneShot = AnimationNodeOneShot.new()
+	hit.fadein_time = 0.05
+	hit.fadeout_time = 0.15
+	tree_root.add_node(&"hit", hit)
+	tree_root.add_node(&"hit_clip", _clip("Hit_Chest"))
+	tree_root.add_node(&"down", _clip("Death01"))
+	tree_root.add_node(&"down_seek", AnimationNodeTimeSeek.new())
+	tree_root.add_node(&"down_mix", AnimationNodeBlend2.new())
 	tree_root.connect_node(&"crouch_mix", 0, &"loco")
 	tree_root.connect_node(&"crouch_mix", 1, &"crouch")
 	tree_root.connect_node(&"air_mix", 0, &"crouch_mix")
 	tree_root.connect_node(&"air_seek", 0, &"air")
 	tree_root.connect_node(&"air_mix", 1, &"air_seek")
-	tree_root.connect_node(&"speed", 0, &"air_mix")
+	tree_root.connect_node(&"stance_mix", 0, &"air_mix")
+	tree_root.connect_node(&"stance_mix", 1, &"stance")
+	tree_root.connect_node(&"hit", 0, &"stance_mix")
+	tree_root.connect_node(&"hit", 1, &"hit_clip")
+	tree_root.connect_node(&"down_seek", 0, &"down")
+	tree_root.connect_node(&"down_mix", 0, &"hit")
+	tree_root.connect_node(&"down_mix", 1, &"down_seek")
+	tree_root.connect_node(&"speed", 0, &"down_mix")
 	tree_root.connect_node(&"output", 0, &"speed")
 
 	anim_tree = AnimationTree.new()
@@ -534,10 +576,57 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	animate(0.0, 0.0, true)
 
 
+## Trilhas dos ossos dos braços (STANCE_ROOTS e filhos), no formato das animações.
+func _upper_body_paths(player: AnimationPlayer) -> Array[NodePath]:
+	var out: Array[NodePath] = []
+	var anim: Animation = player.get_animation(&"Sword_Idle")
+	var roots: Array[int] = []
+	for r: String in STANCE_ROOTS:
+		roots.append(skeleton.find_bone(r))
+	for t: int in anim.get_track_count():
+		var path: String = str(anim.track_get_path(t))
+		var bone: int = skeleton.find_bone(path.get_slice(":", 1))
+		var b: int = bone
+		while b >= 0 and not roots.has(b):
+			b = skeleton.get_bone_parent(b)
+		if bone >= 0 and b >= 0:
+			out.append(NodePath(path))
+	return out
+
+
 func _clip(anim_name: String) -> AnimationNodeAnimation:
 	var node: AnimationNodeAnimation = AnimationNodeAnimation.new()
 	node.animation = anim_name
 	return node
+
+
+## Liga a pose de combate: arma na mão, braço por IK, tronco que gira.
+func enable_combat(fighter: Fighter) -> CombatPoser:
+	var poser: CombatPoser = CombatPoser.new()
+	add_child(poser)
+	poser.setup(self, fighter)
+	return poser
+
+
+## Quanto da guarda de combate vale no tronco (0..1).
+func set_stance(amount: float) -> void:
+	_stance = clampf(amount, 0.0, 1.0)
+
+
+## Tranco de golpe recebido.
+func play_hit() -> void:
+	if anim_tree != null:
+		anim_tree.set(&"parameters/hit/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+## Cair (fim da luta) ou levantar.
+func set_down(value: bool) -> void:
+	var target: float = 1.0 if value else 0.0
+	if value and _down_target < 0.5 and anim_tree != null:
+		anim_tree.set(&"parameters/down_seek/seek_request", 0.0)
+	_down_target = target
+	if not value:
+		_down_amount = 0.0
 
 
 func set_crouch(value: bool) -> void:
@@ -558,6 +647,9 @@ func animate(delta: float, speed: float, grounded: bool) -> void:
 	anim_tree.set(&"parameters/crouch/blend_position", clampf(speed, 0.0, CROUCH_NATIVE))
 	anim_tree.set(&"parameters/crouch_mix/blend_amount", _crouch_amount)
 	anim_tree.set(&"parameters/air_mix/blend_amount", _air_amount)
+	anim_tree.set(&"parameters/stance_mix/blend_amount", _stance)
+	_down_amount = move_toward(_down_amount, _down_target, delta * 6.0)
+	anim_tree.set(&"parameters/down_mix/blend_amount", _down_amount)
 	# Agachado anda mais rápido que a animação: acelera para o pé não escorregar.
 	var crouch_scale: float = clampf(speed / CROUCH_NATIVE, 1.0, 2.2)
 	anim_tree.set(&"parameters/speed/scale", lerpf(1.0, crouch_scale, _crouch_amount))

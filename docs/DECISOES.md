@@ -54,3 +54,18 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Regras de trava: "Veterano" de luta pede 20+ anos; "Fita da irmã" pede irmãos; segredo "Sabe ler e esconde" pede o ofício de leitura. Ao mudar uma escolha que quebra outra, a outra volta para uma opção válida.
   - Valores de começo por classe: camponês 7 cobres, órfão 2, ferreiro 15, caçador 10, mercador 60, nobre 1 prata e 50 cobres. Partir "por fome" corta o dinheiro pela metade.
   - Barba por fazer pintada na pele (cor de vértice), barba cheia com malha própria.
+
+## 2026-12-08 — M3 Primeiro sangue
+- **Escolhas de design (feitas com a opção recomendada; o usuário pode trocar):** direção do golpe pelo movimento do mouse (analógico direito no duelo); bloqueio manual e direcional; duelo com o Dagan em melhor de 3 rodadas com espada de madeira, perder não acaba o jogo mas ele lembra; sem escudo no M3 (entra com o equipamento no M4).
+- **Decidido por Claude (pode mudar):**
+  - Direção = lado de onde o golpe sai, visto por quem ataca; quem defende bloqueia o lado espelhado (golpe da esquerda chega pela direita). A mira mostra em vermelho por onde vem o golpe.
+  - Aparar: bloqueio levantado (ou trocado de lado) até 0,22 s antes do golpe chegar (+0,1 s com Esgrima 100). Quem é aparado fica aberto 0,85 s.
+  - Segurar o golpe armado bate até 25% mais; dá para fintar trocando para o bloqueio.
+  - Stamina: 80 + 5 por ponto de Vigor; golpe 14, bloqueio 10 (vezes o peso da arma), chute 18, finta 6; volta 24/s depois de 0,7 s sem gastar (metade bloqueando).
+  - Chute (F / botão Y): quebra a guarda de quem está bloqueando.
+  - Dano: base da arma × (força, Esgrima, golpe segurado) × (1 − armadura do tipo). Espada de madeira: impacto 18 de lado e 14 na estocada.
+  - Esgrima sobe pelo uso: prática por acerto, bloqueio e aparada; cada ponto pede um pouco mais de prática. A prática fica no save (`skill_xp`, campo novo opcional: saves antigos abrem sem ele).
+  - Golpes animados por IK (TwoBoneIK3D do Godot no braço e na perna) e giro do tronco por código, por cima das animações CC0 já aprovadas; a arma é feita por código. Nenhum download novo.
+  - Dagan: lê o golpe e bloqueia o lado certo ~68% das vezes, com reação de 0,14–0,34 s; chuta quem fica bloqueando mais de 1 s; recua quando cansa; ataca pelo lado que o jogador não guarda. Tapa-olho e cicatriz feitos como marcas de NPC (não aparecem na criação).
+  - Pátio de treino ao lado da estrada, perto do começo (centro em x −20, z 12). Sair do pátio no meio da luta conta como fuga.
+  - Física: camada 3 "npc"; o jogador colide com mundo e NPCs.
