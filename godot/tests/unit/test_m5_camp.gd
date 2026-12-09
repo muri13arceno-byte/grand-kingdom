@@ -113,6 +113,10 @@ func test_refusing_the_bed_tax_starts_a_real_fight() -> void:
 	check(camp.hob.active and camp.dick.active, "os dois Pell vêm")
 	check(player.fighter.opponents.has(camp.hob.fighter), "você acerta os Pell")
 	check(hud.foes.size() == 2, "o HUD mostra a briga")
+	var yard: TrainingYard = main.get_node("TrainingYard")
+	player.global_position = yard.dagan.global_position + Vector3(0, 0, 1.5)
+	check(not yard.can_challenge(), "sem duelo no meio da briga do acampamento")
+	player.global_position = LevasCamp.TIBALD_SPOT + Vector3(0, 0.1, -1.8)
 	var coins: int = GameState.coins
 	check(coins > 0, "tem bolsa para perder")
 	player.fighter.call("_take", 9999.0, 0.1)
@@ -129,6 +133,7 @@ func test_refusing_the_bed_tax_starts_a_real_fight() -> void:
 	check(not player.fighter.is_down(), "você levanta")
 	check(not camp.hob.active, "os Pell param")
 	check(hud.foes.is_empty(), "HUD limpo")
+	check(not yard.blocked, "o pátio volta a aceitar duelo")
 
 
 func test_beating_the_pells_closes_the_quest() -> void:

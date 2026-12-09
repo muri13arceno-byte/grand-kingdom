@@ -62,6 +62,17 @@ const DATA: Dictionary = {
 				{"text": "Ir embora, rápido."},
 			],
 		},
+		"reembolso_falhou": {
+			"text": "Devolver? Hehe. O que entra na bolsa do Tibald não sai, carne nova. Pergunta pro rio.",
+			"choices": [
+				{"text": "\"Isso não acabou, rato.\"", "effects": [["rel", "tibald", -1]], "reply": "Nada acaba. Hehe. Tudo só espera."},
+				{"text": "Dar dois cobres seus ao Wim no lugar.", "requires": ["coins>=2"],
+					"effects": [["moedas", "", -2], ["flag", "wim_reembolsado", true], ["rel", "wim", 2], ["mem", "wim", "ajudou"]],
+					"reply": "Hehe. Pagando a dívida dos outros. Coração mole morre cedo."},
+				{"text": "\"Tá. Esquece.\"", "reply": "Já esqueci. Hehe."},
+				{"text": "Ir embora."},
+			],
+		},
 		"punido": {
 			"text": "...Você. O sargento me fez dormir no chiqueiro três noites. Por causa de uma cama. Hehe. Eu tenho memória boa, carne nova. Memória muito boa.",
 			"choices": [
@@ -77,7 +88,7 @@ const DATA: Dictionary = {
 			"text": "Hehe. Que foi? Já falamos o que tinha pra falar.",
 			"choices": [
 				{"text": "\"Devolve os cobres do Wim.\"", "requires": ["mem:wim:prometeu", "!flag:wim_reembolsado"], "why": "Nada a cobrar dele",
-					"check": {"skill": "fala", "dc": 30, "fail": "blefe_falhou"},
+					"check": {"skill": "fala", "dc": 30, "fail": "reembolso_falhou"},
 					"effects": [["flag", "wim_reembolsado", true], ["rel", "wim", 3], ["mem", "wim", "devolveu"], ["rel", "tibald", -2], ["merito", "", 1]],
 					"reply": "...Toma. Toma, e some. Dois cobres. Hehe. Caro, isso aí. Pra você."},
 				{"text": "\"Nada, cabo.\"", "reply": "Hehe. Nada, nada."},

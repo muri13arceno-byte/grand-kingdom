@@ -130,14 +130,14 @@ static func apply(e: Dictionary) -> String:
 				if GameState.start_quest(target):
 					return "Nova missão: %s" % QuestBook.title(target)
 			elif what == "feita":
-				GameState.finish_quest(target, true)
-				return "Missão concluída: %s" % QuestBook.title(target)
+				if GameState.finish_quest(target, true):
+					return "Missão concluída: %s" % QuestBook.title(target)
 			elif what == "falhou":
-				GameState.finish_quest(target, false)
-				return "Missão fracassada: %s" % QuestBook.title(target)
+				if GameState.finish_quest(target, false):
+					return "Missão fracassada: %s" % QuestBook.title(target)
 			elif what.begins_with("etapa:"):
-				GameState.set_quest_stage(target, what.trim_prefix("etapa:"))
-				return "Diário atualizado: %s" % QuestBook.title(target)
+				if GameState.set_quest_stage(target, what.trim_prefix("etapa:")):
+					return "Diário atualizado: %s" % QuestBook.title(target)
 		"fe":
 			GameState.set_flag(&"fe", int(GameState.get_flag(&"fe", 0)) + n)
 			GameState.reputation[&"clero"] = clampi(int(GameState.reputation.get(&"clero", 0)) + n, -100, 100)

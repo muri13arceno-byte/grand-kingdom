@@ -8,7 +8,7 @@
 - **Diário (J):** missões abertas e encerradas com o que aconteceu, as três tarefas das primeiras lições, patente e soldo, o que o sargento acha de você (frase, sem número: escolha 1B) e quem lembra do quê.
 - **Patentes (escolha 4A):** mérito sobe com o que os superiores veem (aguentar e ganhar o duelo e a briga, falas honestas, resolver a taxa) e desce com fuga e mentira. Com mérito suficiente e as lições feitas, Sir Edric promove a **Soldado de Linha** (soldo 3). O resto das patentes vem com a guerra.
 - **Memória dos NPCs:** cada um guarda o que você fez e disse e muda a conversa depois (o Tibald, punido, jura vingança; o Wim te procura agradecido).
-- Testes: `.\tools\run_tests.ps1` (104 passando; um deles falha se algum ponto de conversa não tiver exatamente 4 falas). Prints: `godot/tools/m5_shot.gd`; imagens em `docs/img/m5_*.png`.
+- Testes: `.\tools\run_tests.ps1` (105 passando; um deles falha se algum ponto de conversa não tiver exatamente 4 falas). Prints: `godot/tools/m5_shot.gd`; imagens em `docs/img/m5_*.png`.
 
 **Antes:**
 - M4 — Feridas e ferro concluído (PR #6 mergeado em 2026-12-09): ferimentos, inventário com peso e conserto, escudo, curandeira, briga das levas 10 contra 10.

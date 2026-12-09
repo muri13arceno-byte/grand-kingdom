@@ -26,7 +26,7 @@ const DATA: Dictionary = {
 					"effects": [["mem", "edric", "cavalaria"]],
 					"reply": "Fazendo, diante de nobres, algo que eles não conseguem ignorar. E sobrevivendo. A segunda parte é a difícil."},
 				{"text": "\"O Frei Odo vende listas de nomes ao Cabo Tibald.\"",
-					"requires": ["flag:viu_lista"], "why": "Você não sabe de nada que interesse a ele",
+					"requires": ["flag:viu_lista", "!mem:edric:informou"], "why": "Você não sabe de nada que interesse a ele",
 					"effects": [["mem", "edric", "informou"], ["merito", "", 2], ["rel", "edric", 1], ["depois", "odo_investigado", 0], ["mem", "frei_odo", "dedurou"]],
 					"reply": "...Listas. Interessante que você saiba ler, recruta. Vou olhar isso. Não fale disso com mais ninguém."},
 				{"text": "\"Que a Chama guarde a companhia, senhor.\"", "requires": ["faith:devoto"],

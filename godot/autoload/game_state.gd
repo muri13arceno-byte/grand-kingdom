@@ -154,26 +154,29 @@ func start_quest(id: String) -> bool:
 	return true
 
 
-func set_quest_stage(id: String, stage: String) -> void:
+## Retorna true se a etapa mudou.
+func set_quest_stage(id: String, stage: String) -> bool:
 	if quest_state(id) == "":
 		start_quest(id)
 	var q: Dictionary = find_quest(id)
 	if q.is_empty() or q["state"] != "ativa" or q["stage"] == stage:
-		return
+		return false
 	q["stage"] = stage
 	var text: String = QuestBook.stage_text(id, stage)
 	if not text.is_empty():
 		_log_quest(q, text)
 	EventBus.quest_changed.emit(id, "ativa")
+	return true
 
 
 ## Encerra (feita ou falhou). Missão que nem tinha começado começa e já fecha.
-func finish_quest(id: String, ok: bool = true, note: String = "") -> void:
+## Retorna true se a missão fechou agora.
+func finish_quest(id: String, ok: bool = true, note: String = "") -> bool:
 	if quest_state(id) == "":
 		start_quest(id)
 	var q: Dictionary = find_quest(id)
 	if q.is_empty() or q["state"] != "ativa":
-		return
+		return false
 	q["state"] = "feita" if ok else "falhou"
 	q["done"] = true
 	var text: String = note
@@ -182,6 +185,7 @@ func finish_quest(id: String, ok: bool = true, note: String = "") -> void:
 	if not text.is_empty():
 		_log_quest(q, text)
 	EventBus.quest_changed.emit(id, q["state"])
+	return true
 
 
 func _log_quest(q: Dictionary, text: String) -> void:

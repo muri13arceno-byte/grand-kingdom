@@ -322,8 +322,10 @@ func _apply_result(id: String, result: String) -> String:
 			match result:
 				"venceu":
 					gs.call(&"finish_quest", "taxa_de_cama", true, "Os irmãos Pell ficaram na lama. O Tibald sumiu da porta do barracão. Ninguém mais fala em taxa de cama.")
-					gs.call(&"add_merit", 1)
-					gs.call(&"change_relation", &"wim", 2)
+					# Só a primeira vitória conta para o mérito e para o Wim.
+					if not gs.call(&"get_flag", &"pell_vencidos", false):
+						gs.call(&"add_merit", 1)
+						gs.call(&"change_relation", &"wim", 2)
 					gs.call(&"remember", &"tibald", "bateu_nos_pell")
 					gs.call(&"set_flag", &"depois_vinganca_tibald", true)
 					gs.call(&"set_flag", &"pell_vencidos", true)
@@ -390,6 +392,11 @@ func _end_fight() -> void:
 func _update_prompt() -> void:
 	var id: String = nearest_talker()
 	_set_prompt("" if id.is_empty() else "[E] Falar com %s" % talkers[id]["name"])
+
+
+## Depois de uma conversa o HUD limpou o aviso: manda de novo no próximo quadro.
+func invalidate_prompt() -> void:
+	_prompt = "<atualizar>"
 
 
 func _set_prompt(text: String) -> void:

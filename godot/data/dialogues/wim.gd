@@ -6,7 +6,7 @@ extends RefCounted
 const DATA: Dictionary = {
 	"id": "wim", "npc": "wim", "speaker": "Wim",
 	"entries": [
-		{"if": ["quest:taxa_de_cama=nenhuma"], "node": "chorando"},
+		{"if": ["!flag:wim_conheceu", "!quest:taxa_de_cama=feita", "!quest:taxa_de_cama=falhou"], "node": "chorando"},
 		{"if": ["flag:wim_reembolsado"], "node": "grato"},
 		{"if": ["flag:tibald_punido"], "node": "grato"},
 		{"node": "conversa"},
@@ -25,15 +25,15 @@ const DATA: Dictionary = {
 			"choices": [
 				{"text": "\"Eu pego de volta.\"",
 					"alt": {"esquentado": "\"Aquele rato. Eu arranco os cobres da garganta dele.\"", "calmo": "\"Calma. A gente dá um jeito de pegar de volta.\""},
-					"effects": [["missao", "taxa_de_cama", "etapa:wim"], ["rel", "wim", 2], ["mem", "wim", "prometeu"]],
+					"effects": [["flag", "wim_conheceu", true], ["missao", "taxa_de_cama", "etapa:wim"], ["rel", "wim", 2], ["mem", "wim", "prometeu"]],
 					"reply": "Sério? Ninguém... ninguém nunca... Cuidado com os Pell. O Hob bate com o porrete de lado."},
 				{"text": "Dar dois cobres seus a ele.", "requires": ["coins>=2"],
-					"effects": [["moedas", "", -2], ["rel", "wim", 3], ["mem", "wim", "ajudou"], ["missao", "taxa_de_cama", "comeca"]],
+					"effects": [["flag", "wim_conheceu", true], ["moedas", "", -2], ["rel", "wim", 3], ["mem", "wim", "ajudou"], ["missao", "taxa_de_cama", "comeca"]],
 					"reply": "Eu... eu devolvo. Quando pagarem. Juro pela rede do meu pai."},
-				{"text": "\"Todo mundo paga. Aprende.\"", "effects": [["rel", "wim", -2], ["mem", "wim", "desprezou"], ["missao", "taxa_de_cama", "comeca"]],
+				{"text": "\"Todo mundo paga. Aprende.\"", "effects": [["flag", "wim_conheceu", true], ["rel", "wim", -2], ["mem", "wim", "desprezou"], ["missao", "taxa_de_cama", "comeca"]],
 					"reply": "...É. Acho que sim."},
 				{"text": "\"Quantos anos você tem, Wim?\"", "check": {"skill": "fala", "dc": 10, "fail": "idade_falhou"},
-					"effects": [["mem", "wim", "idade"], ["rel", "wim", 1], ["missao", "taxa_de_cama", "comeca"]],
+					"effects": [["flag", "wim_conheceu", true], ["mem", "wim", "idade"], ["rel", "wim", 1], ["missao", "taxa_de_cama", "comeca"]],
 					"reply": "...Quinze. Não conta pro sargento. Por favor. Se ele souber, me manda de volta, e lá não tem nada."},
 			],
 		},

@@ -274,3 +274,29 @@ func test_old_save_gets_enlistment_quest() -> void:
 	check_eq(GameState.find_quest("pessoal_mentira")["kind"], "pessoal", "tipo pessoal")
 	check_eq(GameState.quest_state("alistamento"), "ativa", "ganha o alistamento")
 	check_eq(GameState.rank, 0, "recruta")
+
+
+func test_review_fixes_no_repeat_rewards() -> void:
+	# Wim continua se apresentando depois que a taxa começou por outro caminho.
+	GameState.finish_quest("alistamento")
+	GameState.set_quest_stage("taxa_de_cama", "pensar")
+	var r: DialogueRunner = DialogueRunner.new()
+	r.start(DialogueLibrary.get_dialogue("wim"))
+	check_eq(r.node.id, "chorando", "primeira conversa com o Wim")
+	r.choose(0)
+	check(GameState.remembers(&"wim", "prometeu"), "promessa registrada")
+	r.start(DialogueLibrary.get_dialogue("wim"))
+	check_eq(r.node.id, "conversa", "depois, conversa normal")
+	# Contar das listas ao Sir Edric só rende mérito uma vez.
+	GameState.set_flag(&"viu_lista", true)
+	r.start(DialogueLibrary.get_dialogue("edric"))
+	r.choose(1)
+	var merit: int = GameState.merit
+	r.start(DialogueLibrary.get_dialogue("edric"))
+	check(r.options()[1]["locked"], "não dá para contar de novo")
+	check(not r.choose(1), "nem escolher")
+	check_eq(GameState.merit, merit, "mérito não repete")
+	# Missão já encerrada não gera aviso falso.
+	GameState.finish_quest("taxa_de_cama", true)
+	check_eq(DialogueEffects.apply({"tipo": "missao", "alvo": "taxa_de_cama", "valor": "falhou"}), "", "sem aviso")
+	check_eq(GameState.quest_state("taxa_de_cama"), "feita", "continua feita")

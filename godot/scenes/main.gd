@@ -160,6 +160,7 @@ func open_dialogue(id: String) -> bool:
 
 func _on_dialogue_finished(speaker: String, reply: String, notices: PackedStringArray, fight: String) -> void:
 	$UI/Help.visible = true
+	_camp.invalidate_prompt()
 	GameState.set_paused(false)
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -268,7 +269,10 @@ func _build_combat() -> void:
 	_camp.line.connect(_hud.show_line)
 	_camp.prompt_changed.connect(_hud.set_prompt)
 	_camp.talk_requested.connect(func(id: String) -> void: open_dialogue(id))
-	_camp.fight_started.connect(func(title: String, foes: Array[Fighter]) -> void: _hud.set_brawl(foes, title))
+	_camp.fight_started.connect(func(title: String, foes: Array[Fighter]) -> void:
+		_hud.set_brawl(foes, title)
+		# Briga no acampamento: o pátio não aceita duelo até ela acabar.
+		_yard.blocked = not foes.is_empty())
 	_camp.fight_count.connect(_hud.set_foes_standing)
 	_yard.duel_finished.connect(QuestBook.on_duel)
 	_yard.brawl_finished.connect(QuestBook.on_brawl)
