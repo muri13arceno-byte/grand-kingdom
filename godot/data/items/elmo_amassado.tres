@@ -14,5 +14,5 @@ max_durability = 160
 armor_cut = 0.55
 armor_pierce = 0.4
 armor_blunt = 0.35
-color = Color(0.6, 0.62, 0.66, 1)
+color = Color(0.46, 0.48, 0.52, 1)
 trim_color = Color(0.3, 0.22, 0.16, 1)

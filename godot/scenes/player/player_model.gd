@@ -259,7 +259,7 @@ func _dress_gear(body: ClothBuilder.Body, face: Dictionary) -> void:
 		var mat: ShaderMaterial = material(body_gear.color, Palette.SHADOW_TINT, 0.05)
 		# Costuras do acolchoado: faixas verticais mais escuras a cada 5 cm.
 		var quilt: Callable = func(p: Vector3, _bone: int) -> Color:
-			return Color(0.8, 0.8, 0.8) if fposmod(p.x + 0.4, 0.05) < 0.007 and p.y < neck - 0.04 else Color.WHITE
+			return Color(0.7, 0.7, 0.7) if fposmod(p.x + 0.4, 0.05) < 0.007 and p.y < neck - 0.04 else Color.WHITE
 		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth, Vector2(pel - 0.03, neck - 0.01)),
 				thick, quilt), "Gambeson", mat)
 		ClothBuilder.attach(body, ClothBuilder.skirt(body, pel + 0.05, pel - 0.27, 1.32, thick + 0.012, 0.0, 1.0),
@@ -270,7 +270,7 @@ func _dress_gear(body: ClothBuilder.Body, face: Dictionary) -> void:
 		var eye: Vector3 = face["eye"]
 		var helm: Dictionary[String, Vector2] = {"Head": Vector2(0, 1)}
 		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(helm, Vector2(eye.y + 0.032, INF)), 0.03),
-				"Helmet", material(head_gear.color, Palette.SHADOW_TINT, 0.9))
+				"Helmet", material(head_gear.color, Palette.SHADOW_TINT, 0.5))
 		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(helm,
 				Vector2(eye.y + 0.032, eye.y + 0.05)), 0.038), "HelmetRim", material(head_gear.trim_color, Palette.SHADOW_TINT, 0.3))
 	if armband.a > 0.0:

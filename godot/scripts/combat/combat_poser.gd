@@ -37,14 +37,15 @@ const TWIST_STRIKE: Dictionary = {D.RIGHT: Vector2(0.45, 0.12), D.LEFT: Vector2(
 
 const ELBOW_POLE: Vector3 = Vector3(-0.75, 0.8, -0.4)
 ## Escudo na mão esquerda (M4): guarda, bloqueio por lado e empurrão.
-const SHIELD_GUARD: Vector3 = Vector3(0.26, 1.08, 0.36)
+## (posição da mão; o escudo fica uns 20 cm à frente dela).
+const SHIELD_GUARD: Vector3 = Vector3(0.26, 1.08, 0.24)
 const SHIELD_BLOCK: Dictionary = {
-	D.LEFT: Vector3(0.32, 1.22, 0.42),
-	D.RIGHT: Vector3(-0.08, 1.22, 0.46),
-	D.UP: Vector3(0.12, 1.55, 0.4),
-	D.DOWN: Vector3(0.14, 0.88, 0.46),
+	D.LEFT: Vector3(0.32, 1.22, 0.3),
+	D.RIGHT: Vector3(-0.08, 1.22, 0.34),
+	D.UP: Vector3(0.12, 1.5, 0.28),
+	D.DOWN: Vector3(0.14, 0.88, 0.34),
 }
-const SHIELD_BASH: Vector3 = Vector3(0.12, 1.18, 0.72)
+const SHIELD_BASH: Vector3 = Vector3(0.12, 1.18, 0.6)
 const ELBOW_POLE_L: Vector3 = Vector3(0.75, 0.8, -0.4)
 const FOOT_REST: Vector3 = Vector3(-0.12, 0.08, 0.05)
 const FOOT_KICK: Vector3 = Vector3(-0.08, 0.72, 0.78)
@@ -185,20 +186,20 @@ func _build_shield() -> void:
 	disc.bottom_radius = 0.3
 	disc.height = 0.035
 	disc.radial_segments = 28
-	_shield_piece(disc, Vector3(0, 0, 0.07), item.color, 0.05)
+	_shield_piece(disc, Vector3(0, 0, 0.22), item.color, 0.05)
 	var rim: TorusMesh = TorusMesh.new()
 	rim.inner_radius = 0.285
 	rim.outer_radius = 0.315
 	rim.rings = 28
-	_shield_piece(rim, Vector3(0, 0, 0.07), item.trim_color, 0.6)
+	_shield_piece(rim, Vector3(0, 0, 0.22), item.trim_color, 0.6)
 	var boss: SphereMesh = SphereMesh.new()
 	boss.radius = 0.07
 	boss.height = 0.07
 	boss.is_hemisphere = true
-	_shield_piece(boss, Vector3(0, 0, 0.09), item.trim_color.lightened(0.1), 0.9)
+	_shield_piece(boss, Vector3(0, 0, 0.24), item.trim_color.lightened(0.1), 0.9)
 	# Tábuas: duas faixas escuras atravessadas.
 	for x: float in [-0.1, 0.1]:
-		_part(Vector3(0.012, 0.56, 0.006), Vector3(x, 0, 0.09), item.color.darkened(0.2), 0.0, _shield)
+		_part(Vector3(0.012, 0.56, 0.006), Vector3(x, 0, 0.24), item.color.darkened(0.2), 0.0, _shield)
 	_shield.scale = Vector3.ONE * _scale
 
 

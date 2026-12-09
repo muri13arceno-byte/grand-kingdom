@@ -298,6 +298,7 @@ func start_brawl() -> void:
 	for n: NpcFighter in team_red:
 		_join(n, RED, blue_f)
 	player.fighter.opponents = red_f
+	player.in_fight = true
 	var model: PlayerModel = player.get_model()
 	model.set_gear(model.head_gear, model.body_gear, BLUE)
 	player.frozen = true
@@ -367,6 +368,7 @@ func _finish_brawl(result: String) -> void:
 		n.active = false
 		n.set_enemies([])
 	player.frozen = false
+	player.in_fight = false
 	player.fighter.opponents = []
 	var count: int = int(_state_flag(&"brigas_levas", 0)) + 1
 	_set_state_flag(&"brigas_levas", count)

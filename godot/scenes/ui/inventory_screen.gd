@@ -98,10 +98,15 @@ func refresh() -> void:
 		if inv.is_equipped(uid):
 			label += " (vestido)"
 		var name_l: Label = _grow(UiTheme.small_label(label, 17, UiTheme.INK)) as Label
+		name_l.custom_minimum_size = Vector2(260, 0)
 		name_l.tooltip_text = item.description
 		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(name_l)
-		row.add_child(UiTheme.small_label("%.1f kg" % (item.weight * int(e["n"])), 16))
+		var kg: Label = UiTheme.small_label(_kg(item.weight * int(e["n"])), 16)
+		kg.autowrap_mode = TextServer.AUTOWRAP_OFF
+		kg.custom_minimum_size = Vector2(64, 0)
+		kg.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(kg)
 		if item.slot() != &"" and not inv.is_equipped(uid):
 			_button(row, "Equipar", inv.equip.bind(uid))
 		if item.kind == ItemData.Kind.BANDAGE:
@@ -109,7 +114,7 @@ func refresh() -> void:
 		if item.kind == ItemData.Kind.MISC or (item.slot() != &"" and not inv.is_equipped(uid)):
 			_button(row, "Largar", inv.remove.bind(uid, int(e["n"])))
 	var ratio: float = inv.load_ratio(player.fighter.forca)
-	_weight.text = "Peso: %.1f de %.0f kg%s" % [inv.total_weight(), Inventory.capacity(player.fighter.forca),
+	_weight.text = "Peso: %s de %s%s" % [_kg(inv.total_weight()).trim_suffix(" kg"), _kg(Inventory.capacity(player.fighter.forca)),
 		"  — pesado demais: mais lento e cansa mais" if ratio > 1.0 else ""]
 	_weight.add_theme_color_override(&"font_color", UiTheme.DANGER if ratio > 1.0 else UiTheme.INK_SOFT)
 	_clear(_body_box)
@@ -140,6 +145,10 @@ func refresh() -> void:
 func _scars() -> Array:
 	var gs: Node = get_node_or_null(^"/root/GameState")
 	return gs.get(&"scars") if gs != null else []
+
+
+static func _kg(value: float) -> String:
+	return ("%.1f kg" % value).replace(".", ",")
 
 
 static func _cond_text(e: Dictionary) -> String:

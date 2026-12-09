@@ -37,6 +37,8 @@ var aim: Vector2 = Vector2.ZERO
 var aim_dir: int = CombatRules.Dir.RIGHT
 ## Sem controle (cena, fim de luta).
 var frozen: bool = false
+## Numa luta sem alvo travado (briga): fica em guarda o tempo todo.
+var in_fight: bool = false
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
@@ -166,7 +168,7 @@ func set_lock_target(target: Node3D) -> void:
 
 
 func in_stance() -> bool:
-	return lock_target != null or _stance_timer > 0.0 or fighter.state != Fighter.State.READY
+	return lock_target != null or in_fight or _stance_timer > 0.0 or fighter.state != Fighter.State.READY
 
 
 ## Levanta (depois de cair numa luta) com vida e stamina cheias.
