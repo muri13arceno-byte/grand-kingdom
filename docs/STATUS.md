@@ -9,8 +9,7 @@
 - **Ferimentos:** o golpe pega cabeça, tronco, braço ou perna (pela direção). Corte e furo sangram (leve para sozinho, grave não), pancada forte quebra osso (braço quebrado bate fraco e lento; perna quebrada anda devagar e não corre), ferida grave sem tratamento infecciona e dá febre. **B** usa atadura. Sangrar até zero desmaia: você acorda enfaixado e sem a bolsa.
 - **Curandeira (escolha 3A):** no canto do pátio, cobra cobres para pôr tala, tratar ferida grave e infecção. Ferida grave tratada sara com o tempo e deixa **cicatriz para sempre** (na cabeça, aparece no rosto).
 - **Briga das levas (escolha 2A):** perto do Dagan, **R**. Você e 9 recrutas (braçadeira azul) contra 10 (vermelha), com espadas de madeira, alguns com escudo. Quem cai fica no chão; o último grupo de pé ganha 3 cobres. O pátio lembra o resultado. Fugir conta como fuga.
-- Testes: `.	ools
-un_tests.ps1` (83 passando). Prints: `godot/tools/brawl_shot.gd`; imagens em `docs/img/m4_*.png`.
+- Testes: `.\tools\run_tests.ps1` (83 passando). Prints: `godot/tools/brawl_shot.gd`; imagens em `docs/img/m4_*.png`.
 
 **Antes:**
 - M3 — Primeiro sangue concluído (PR #5 mergeado em 2026-12-08): combate a pé em 4 direções, bloqueio manual, stamina, dano por tipo, duelo com o Mestre Dagan.

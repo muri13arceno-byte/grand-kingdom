@@ -138,11 +138,15 @@ func has(kind: StringName, part: StringName = &"") -> bool:
 	return false
 
 
+## A fratura que mais pesa nesse membro: uma sem tratar vale mais que uma tratada.
 func _fracture(part: StringName) -> Dictionary:
+	var found: Dictionary = {}
 	for w: Dictionary in list:
 		if w["kind"] == &"fratura" and w["part"] == part:
-			return w
-	return {}
+			if not w["treated"]:
+				return w
+			found = w
+	return found
 
 
 ## Braço quebrado: bate mais fraco e mais devagar (menos se estiver tratado).

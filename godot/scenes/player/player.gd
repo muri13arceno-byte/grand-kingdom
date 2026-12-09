@@ -39,6 +39,8 @@ var aim_dir: int = CombatRules.Dir.RIGHT
 var frozen: bool = false
 ## Numa luta sem alvo travado (briga): fica em guarda o tempo todo.
 var in_fight: bool = false
+## Arma imposta por uma luta (a briga das levas é só com madeira). null = a equipada.
+var forced_weapon: WeaponData = null
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
@@ -111,10 +113,12 @@ func apply_gear() -> void:
 	var inv: Inventory = inventory
 	var arma: ItemData = inv.equipped_item(&"arma")
 	var new_weapon: WeaponData = arma.weapon if arma != null and arma.weapon != null else FISTS
+	if forced_weapon != null:
+		new_weapon = forced_weapon
 	var new_shield: ItemData = inv.equipped_item(&"escudo")
 	var gear_changed: bool = new_weapon != fighter.weapon or new_shield != fighter.shield
 	fighter.weapon = new_weapon
-	fighter.weapon_condition = inv.condition(&"arma") if arma != null else 1.0
+	fighter.weapon_condition = inv.condition(&"arma") if arma != null and forced_weapon == null else 1.0
 	fighter.shield = new_shield
 	fighter.shield_broken = new_shield != null and inv.condition(&"escudo") <= 0.0
 	var head: ItemData = inv.equipped_item(&"cabeca")
@@ -130,6 +134,8 @@ func apply_gear() -> void:
 
 
 func _on_gear_worn(slot: StringName, amount: float) -> void:
+	if slot == &"arma" and forced_weapon != null:
+		return  # a espada emprestada do pátio não é sua
 	var item: ItemData = inventory.equipped_item(slot)
 	if item != null and inventory.wear(slot, amount):
 		notice.emit("%s quebrou." % item.display_name)

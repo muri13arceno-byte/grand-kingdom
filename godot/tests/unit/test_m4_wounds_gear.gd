@@ -8,6 +8,8 @@ const T := CombatRules.DmgType
 const TRAINING: WeaponData = preload("res://data/weapons/espada_treino.tres")
 const IRON: WeaponData = preload("res://data/weapons/espada_curta.tres")
 const PLAYER: String = "res://scenes/player/player.tscn"
+## Saves de teste ficam numa pasta própria, para não apagar os do jogador.
+const TEST_DIR: String = "user://test_saves_m4"
 
 var _nodes: Array[Node] = []
 
@@ -24,6 +26,13 @@ func after_each() -> void:
 			n.queue_free()
 	_nodes.clear()
 	GameState.reset()
+	if SaveSystem.base_dir == TEST_DIR:
+		var dir: DirAccess = DirAccess.open(TEST_DIR)
+		if dir != null:
+			for f: String in dir.get_files():
+				dir.remove(f)
+		SaveSystem.base_dir = "user://saves"
+		SaveSystem.current_slot = ""
 	await tree.process_frame
 
 
@@ -314,6 +323,7 @@ func test_hit_with_iron_opens_wound_and_armor_by_part() -> void:
 
 
 func test_wounds_and_scars_survive_the_save() -> void:
+	SaveSystem.base_dir = TEST_DIR
 	GameState.wounds.add(Wounds.make(T.BLUNT, 30, &"perna", 100.0))
 	GameState.scars.append({"part": "braco", "kind": "corte"})
 	GameState.inventory.add(&"escudo_redondo")
@@ -323,7 +333,6 @@ func test_wounds_and_scars_survive_the_save() -> void:
 	check(GameState.wounds.has(&"fratura", &"perna"), "a perna continua quebrada")
 	check_eq(GameState.scars.size(), 1, "cicatriz volta:")
 	check_eq(GameState.inventory.count(&"escudo_redondo"), 1, "escudo volta:")
-	SaveSystem.delete_slot("3")
 
 
 func test_old_save_items_become_inventory() -> void:
@@ -451,3 +460,23 @@ func test_brawl_two_teams_fight_and_remember() -> void:
 	check_eq(yard.phase, TrainingYard.Phase.OUTRO, "vermelho todo no chão encerra:")
 	check_eq(GameState.get_flag(&"briga_levas"), "venceu", "o pátio lembra:")
 	check_eq(GameState.coins, coins + TrainingYard.BRAWL_PRIZE, "prêmio da briga:")
+
+
+func test_untreated_fracture_weighs_more() -> void:
+	var w: Wounds = Wounds.new()
+	var old: Dictionary = Wounds.make(T.BLUNT, 30, &"perna", 100.0)
+	old["treated"] = true
+	w.add(old)
+	check_eq(w.leg_mult(), 0.8, "perna tratada:")
+	w.add(Wounds.make(T.BLUNT, 30, &"perna", 100.0))
+	check_eq(w.leg_mult(), 0.55, "uma fratura nova sem tratar pesa mais:")
+
+
+func test_cancel_attack_strikes_no_one() -> void:
+	var p: Array[Fighter] = _pair()
+	p[0].start_attack(D.UP)
+	p[0].release_attack()
+	p[0].cancel_attack()
+	var before: float = p[1].health
+	_run(p, 0.75)
+	check_eq(p[1].health, before, "golpe cancelado não acerta:")

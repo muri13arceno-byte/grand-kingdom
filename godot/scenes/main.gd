@@ -61,6 +61,14 @@ func _ready() -> void:
 	EventBus.game_started.emit()
 
 
+## O inventário abre e fecha aqui, antes da navegação da interface: com ele
+## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"inventory") and not _pause.visible:
+		set_inventory_open(not _inventory.visible)
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause") and _inventory.visible:
 		set_inventory_open(false)
@@ -68,11 +76,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"pause"):
 		set_menu_open(not _pause.visible)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"inventory") and not _pause.visible:
-		set_inventory_open(not _inventory.visible)
-		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			and not _inventory.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 

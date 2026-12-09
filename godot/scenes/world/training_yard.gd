@@ -15,6 +15,7 @@ enum Phase { IDLE, INTRO, FIGHT, ROUND_END, OUTRO }
 enum Mode { DUEL, BRAWL }
 
 const HALF: float = 8.0
+const TRAINING_SWORD: WeaponData = preload("res://data/weapons/espada_treino.tres")
 const TALK_DISTANCE: float = 2.8
 ## Sair deste raio no meio da luta = fugir (perde).
 const LEAVE_DISTANCE: float = 11.0
@@ -260,6 +261,9 @@ func start_duel() -> void:
 		intro = "De novo? Bom. Quem volta aprende."
 	_line("Mestre Dagan", intro, INTRO_TIME)
 	_place_fighters()
+	# Só um contra o outro: os recrutas olhando não são alvo.
+	player.fighter.opponents = [dagan.fighter]
+	dagan.fighter.opponents = [player.fighter]
 	player.set_lock_target(dagan)
 	_enter(Phase.INTRO)
 	duel_started.emit()
@@ -297,6 +301,9 @@ func start_brawl() -> void:
 	for n: NpcFighter in team_red:
 		red_f.append(n.fighter)
 	player.recover()
+	# Madeira só: a arma de ferro fica guardada até a briga acabar.
+	player.forced_weapon = TRAINING_SWORD
+	player.apply_gear()
 	_place_line([player] + _as_nodes(team_blue), 3.2)
 	_place_line(_as_nodes(team_red), -3.2)
 	for n: NpcFighter in team_blue:
@@ -370,12 +377,17 @@ func _on_brawler_down() -> void:
 
 
 func _finish_brawl(result: String) -> void:
+	# Primeiro desiste dos golpes no ar: sem inimigos, eles achariam um aliado.
+	player.fighter.cancel_attack()
 	for n: NpcFighter in recruits:
+		n.fighter.cancel_attack()
 		n.active = false
 		n.set_enemies([])
 	player.frozen = false
 	player.in_fight = false
 	player.fighter.opponents = []
+	player.forced_weapon = null
+	player.apply_gear()
 	var count: int = int(_state_flag(&"brigas_levas", 0)) + 1
 	_set_state_flag(&"brigas_levas", count)
 	_set_state_flag(&"briga_levas", result)
@@ -498,6 +510,10 @@ func _finish(result: String) -> void:
 	player.frozen = false
 	player.set_lock_target(null)
 	dagan.active = false
+	player.fighter.cancel_attack()
+	dagan.fighter.cancel_attack()
+	player.fighter.opponents = []
+	dagan.fighter.opponents = []
 	var count: int = int(_state_flag(&"dagan_duelos", 0)) + 1
 	_set_state_flag(&"dagan_duelos", count)
 	_set_state_flag(&"dagan_duelo", result)

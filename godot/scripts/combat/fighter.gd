@@ -147,6 +147,12 @@ func is_attacking() -> bool:
 	return state in [State.WINDUP, State.RELEASE]
 
 
+## Desiste do golpe ou do chute em andamento (fim de luta): não bate em ninguém.
+func cancel_attack() -> void:
+	if state in [State.WINDUP, State.RELEASE, State.KICK]:
+		_set_state(State.READY)
+
+
 ## Pode começar um golpe, um chute ou um bloqueio agora.
 func can_act() -> bool:
 	return state in [State.READY, State.BLOCK]

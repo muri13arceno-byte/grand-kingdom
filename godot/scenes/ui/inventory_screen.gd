@@ -73,6 +73,7 @@ func refresh() -> void:
 	if player == null or not visible:
 		return
 	var inv: Inventory = player.inventory
+	var focus: Array = _focus_spot()
 	_clear(_equip_box)
 	for s: StringName in Inventory.SLOTS:
 		var e: Dictionary = inv.equipped_entry(s)
@@ -140,6 +141,39 @@ func refresh() -> void:
 			Wounds.part_phrase(StringName(sc["part"]))], 16))
 	var gs: Node = get_node_or_null(^"/root/GameState")
 	_coins.text = "Bolsa: %s" % CharacterOptions.money_text(int(gs.get(&"coins")) if gs != null else 0)
+	if not focus.is_empty():
+		_restore_focus(focus)
+
+
+## Onde estava o foco (lista, linha), se era um botão de uma das listas.
+## Refazer as linhas apaga o botão focado; sem isto o controle fica sem foco.
+func _focus_spot() -> Array:
+	var owner_c: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if not owner_c is Button:
+		return []
+	for box: Control in [_equip_box, _bag_box]:
+		var row: Node = owner_c.get_parent()
+		if row != null and row.get_parent() == box:
+			return [box, row.get_index()]
+	return []
+
+
+## Põe o foco no primeiro botão da mesma linha (ou da última que sobrou);
+## se a lista ficou sem botões, no Fechar.
+func _restore_focus(spot: Array) -> void:
+	var box: Control = spot[0]
+	var rows: Array[Node] = []
+	for r: Node in box.get_children():
+		if not r.is_queued_for_deletion():
+			rows.append(r)
+	var i: int = mini(int(spot[1]), rows.size() - 1)
+	while i >= 0:
+		for c: Node in rows[i].get_children():
+			if c is Button:
+				(c as Button).grab_focus()
+				return
+		i -= 1
+	(find_child("Close", true, false) as Button).grab_focus()
 
 
 func _scars() -> Array:
