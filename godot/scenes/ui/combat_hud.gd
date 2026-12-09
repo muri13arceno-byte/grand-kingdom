@@ -13,6 +13,8 @@ const COL_THREAT: Color = Color("#FF5A4E")
 
 var player: Player
 var enemy: Fighter
+## Briga: todos os inimigos (a seta vermelha mostra quem está golpeando perto).
+var foes: Array[Fighter] = []
 
 var _health: ProgressBar
 var _stamina: ProgressBar
@@ -24,6 +26,7 @@ var _score: Label
 var _subtitle: Label
 var _prompt: Label
 var _flash: Label
+var _status: Label
 var _sub_timer: float = 0.0
 var _flash_timer: float = 0.0
 
@@ -36,11 +39,14 @@ func _ready() -> void:
 	_bars.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	_bars.offset_left = -360
 	_bars.offset_right = -28
-	_bars.offset_top = -96
+	_bars.offset_top = -124
 	_bars.offset_bottom = -28
 	_bars.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_bars.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_bars)
+	_status = _label(17)
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bars.add_child(_status)
 	_health = _bar(_bars, "Vida", Color("#C8443A"))
 	_stamina = _bar(_bars, "Stamina", Color("#E8C35A"))
 
@@ -107,8 +113,24 @@ func set_enemy(f: Fighter) -> void:
 	enemy = f
 	_enemy_box.visible = f != null
 	if f != null:
+		foes.clear()
+		_enemy_health.visible = true
 		_enemy_name.text = f.display_name
 		_score.text = ""
+
+
+## Briga: mostra quantos estão de pé (sem barra de adversário).
+func set_brawl(list: Array[Fighter]) -> void:
+	foes = list
+	enemy = null
+	_enemy_box.visible = not list.is_empty()
+	_enemy_name.text = "Briga das levas" if not list.is_empty() else ""
+	_enemy_health.visible = list.is_empty()
+	_score.text = ""
+
+
+func set_brawl_count(mine: int, theirs: int) -> void:
+	_score.text = "De pé: seu grupo (azul) %d × %d vermelho" % [mine, theirs]
 
 
 func set_score(mine: int, theirs: int) -> void:
@@ -158,7 +180,22 @@ func _process(delta: float) -> void:
 	_health.value = f.health
 	_stamina.max_value = f.max_stamina
 	_stamina.value = f.stamina
-	_bars.visible = player.in_stance() or f.health < f.max_health or f.stamina < f.max_stamina - 0.5
+	var status: PackedStringArray = []
+	if f.wounds.bleed_rate() > 0.0:
+		status.append("Sangrando — [B] atadura")
+	if f.wounds.fever() >= 1.0:
+		status.append("Febre")
+	elif f.wounds.fever() > 0.25:
+		status.append("Ferida infeccionando")
+	if not f.wounds.can_sprint():
+		status.append("Perna quebrada")
+	if f.wounds.arm_mult() < 1.0:
+		status.append("Braço quebrado")
+	if player.load_ratio() > 1.0:
+		status.append("Carga pesada")
+	_status.text = "  ·  ".join(status)
+	_status.add_theme_color_override(&"font_color", Color("#FF8A7E") if f.wounds.bleed_rate() > 0.0 else Color(1, 0.98, 0.92))
+	_bars.visible = player.in_stance() or f.health < f.max_health or f.stamina < f.max_stamina - 0.5 or not status.is_empty()
 	if enemy != null:
 		_enemy_health.max_value = enemy.max_health
 		_enemy_health.value = enemy.health
@@ -173,6 +210,16 @@ func _draw() -> void:
 	var threat: int = -1
 	if enemy != null and enemy.is_attacking():
 		threat = CombatRules.incoming_side(enemy.attack_dir)
+	# Briga: o golpe mais perto vindo para cima de você.
+	var me: Node3D = player
+	var best: float = INF
+	for foe: Fighter in foes:
+		if not is_instance_valid(foe) or not foe.is_attacking() or foe.body() == null:
+			continue
+		var d: float = foe.body().global_position.distance_to(me.global_position)
+		if d < foe.weapon.reach + 0.6 and d < best:
+			best = d
+			threat = CombatRules.incoming_side(foe.attack_dir)
 	for d: int in [CombatRules.Dir.UP, CombatRules.Dir.DOWN, CombatRules.Dir.LEFT, CombatRules.Dir.RIGHT]:
 		var col: Color = COL_IDLE
 		if f.is_blocking() and f.block_dir == d:

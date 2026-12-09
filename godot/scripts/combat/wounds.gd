@@ -78,11 +78,14 @@ static func make(type: CombatRules.DmgType, amount: int, part: StringName, max_h
 	return w
 
 
+## "no braço", "na cabeça".
+static func part_phrase(part: StringName) -> String:
+	return ("na %s" if part == &"cabeca" or part == &"perna" else "no %s") % PART_NAMES.get(part, "corpo")
+
+
 static func describe(w: Dictionary) -> String:
-	var text: String = "%s %sno %s" % [KIND_NAMES.get(StringName(w["kind"]), "?"),
-		"grave " if w["grave"] else "", PART_NAMES.get(StringName(w["part"]), "?")]
-	if w["part"] == &"cabeca" or w["part"] == &"perna":
-		text = text.replace(" no ", " na ")
+	var text: String = "%s %s%s" % [KIND_NAMES.get(StringName(w["kind"]), "?"),
+		"grave " if w["grave"] else "", part_phrase(StringName(w["part"]))]
 	var notes: PackedStringArray = []
 	if is_bleeding(w):
 		notes.append("sangrando")

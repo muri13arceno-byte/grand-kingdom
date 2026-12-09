@@ -11,6 +11,9 @@ const AUTOSAVE_SECONDS: float = 300.0
 @onready var _yard: TrainingYard = $TrainingYard
 
 var _hud: CombatHud
+var _inventory: InventoryScreen
+## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
+const FAINT_TIME: float = 3.5
 
 var _pause: PanelContainer
 var _pause_status: Label
@@ -59,8 +62,14 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"pause"):
+	if event.is_action_pressed(&"pause") and _inventory.visible:
+		set_inventory_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause"):
 		set_menu_open(not _pause.visible)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"inventory") and not _pause.visible:
+		set_inventory_open(not _inventory.visible)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -81,6 +90,43 @@ func set_menu_open(open: bool) -> void:
 		(_pause.find_child("Continue", true, false) as Button).grab_focus()
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Tela de inventário e do corpo (I/Tab). Pausa o jogo enquanto está aberta.
+func set_inventory_open(open: bool) -> void:
+	_inventory.visible = open
+	GameState.set_paused(open)
+	if open:
+		_inventory.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(_inventory.find_child("Close", true, false) as Button).grab_focus()
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Caiu fora de uma luta do pátio (sangrou até desmaiar): acorda ferido,
+## enfaixado por alguém, e sem a bolsa (GDD, decisão 16).
+func _on_player_downed() -> void:
+	if _yard.is_dueling():
+		return
+	_hud.show_line("", "Tudo escurece.", FAINT_TIME)
+	get_tree().create_timer(FAINT_TIME, false).timeout.connect(wake_up)
+
+
+func wake_up() -> void:
+	if not _player.fighter.is_down():
+		return
+	var wounds: Wounds = _player.fighter.wounds
+	while wounds.bandage():
+		pass
+	_player.recover()
+	_player.fighter.health = minf(_player.fighter.health, _player.fighter.max_health * 0.25)
+	var lost: int = GameState.coins
+	GameState.add_coins(-lost)
+	var text: String = "Você acorda no chão, enfaixado com trapos."
+	if lost > 0:
+		text += " Sua bolsa sumiu (%s)." % CharacterOptions.money_text(lost)
+	_hud.show_line("", text, 5.0)
 
 
 ## Salva no espaço com a posição atual do jogador.
@@ -140,6 +186,15 @@ func _build_combat() -> void:
 	_yard.score_changed.connect(_hud.set_score)
 	_yard.duel_started.connect(func() -> void: _hud.set_enemy(_yard.dagan.fighter))
 	_yard.duel_finished.connect(func(_r: String) -> void: _hud.set_enemy(null))
+	_yard.brawl_started.connect(_hud.set_brawl)
+	_yard.brawl_count.connect(_hud.set_brawl_count)
+	_yard.brawl_finished.connect(func(_r: String) -> void: _hud.set_brawl([] as Array[Fighter]))
+	_player.notice.connect(func(t: String) -> void: _hud.show_line("", t, 3.0))
+	_player.fighter.downed.connect(_on_player_downed)
+	_inventory = InventoryScreen.new()
+	$UI.add_child(_inventory)
+	_inventory.setup(_player)
+	_inventory.close_requested.connect(set_inventory_open.bind(false))
 	EventBus.skill_raised.connect(func(skill: StringName, level: int) -> void:
 		_hud.show_line("", "%s subiu para %d." % [String(skill).capitalize(), level], 2.5))
 

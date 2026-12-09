@@ -75,9 +75,7 @@ func add_scar(wound: Dictionary) -> String:
 		var mark: StringName = &"cicatriz_bochecha" if kind == &"corte" and not sheet.marks.has(&"cicatriz_bochecha") 				else &"cicatriz_sobrancelha"
 		if not sheet.marks.has(mark):
 			sheet.marks.append(mark)
-	var text: String = "Ficou uma cicatriz no %s." % Wounds.PART_NAMES.get(part, "corpo")
-	if part == &"cabeca" or part == &"perna":
-		text = text.replace(" no ", " na ")
+	var text: String = "A ferida sarou e deixou uma cicatriz %s. Para sempre." % Wounds.part_phrase(part)
 	EventBus.scar_gained.emit(text)
 	return text
 
