@@ -22,7 +22,11 @@ const STANCE_LINGER: float = 4.0
 const AIM_PER_PIXEL: float = 0.03
 const AIM_DECAY: float = 3.5
 
+const FISTS: WeaponData = preload("res://data/weapons/punhos.tres")
+
 signal crouch_changed(crouching: bool)
+## Aviso curto para o HUD (atadura, item quebrou, cicatriz).
+signal notice(text: String)
 
 var crouching: bool = false
 var sprinting: bool = false
@@ -44,6 +48,9 @@ var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 
 var _poser: CombatPoser
 var _stance_timer: float = 0.0
 var _walk: Vector3 = Vector3.ZERO
+## Inventário em uso (o do GameState; um vazio nas ferramentas sem autoload).
+var inventory: Inventory = Inventory.new()
+var _load_ratio: float = 0.0
 
 
 ## Velocidade alvo conforme o estado. Agachar tem prioridade sobre correr.
@@ -77,11 +84,73 @@ func _ready() -> void:
 			state.call(&"train_skill", skill, xp)
 			# O nível novo vale já no próximo golpe.
 			fighter.esgrima = clampi(int(skills.get(&"esgrima", 0)), 0, 100))
+		inventory = state.get(&"inventory")
+		fighter.wounds = state.get(&"wounds")
+		fighter.scarred.connect(func(w: Dictionary) -> void:
+			notice.emit(state.call(&"add_scar", w))
+			if w.get("part") == &"cabeca":
+				_model.apply_sheet(state.get(&"sheet")))
+	fighter.regen_health = true
+	inventory.changed.connect(apply_gear)
+	fighter.gear_worn.connect(_on_gear_worn)
+	fighter.wounded.connect(func(w: Dictionary) -> void:
+		if w["grave"] or Wounds.is_bleeding(w):
+			notice.emit(Wounds.describe(w)))
 	fighter.reset_full()
 	fighter.display_name = "Você"
 	fighter.hit_taken.connect(_on_hit_taken)
 	fighter.downed.connect(func() -> void: _model.set_down(true))
 	_poser = _model.enable_combat(fighter)
+	apply_gear()
+
+
+## Põe no lutador e no corpo o que está equipado: arma (ou punhos), escudo,
+## armadura por parte do corpo, estado das peças e o peso.
+func apply_gear() -> void:
+	var inv: Inventory = inventory
+	var arma: ItemData = inv.equipped_item(&"arma")
+	var new_weapon: WeaponData = arma.weapon if arma != null and arma.weapon != null else FISTS
+	var new_shield: ItemData = inv.equipped_item(&"escudo")
+	var gear_changed: bool = new_weapon != fighter.weapon or new_shield != fighter.shield
+	fighter.weapon = new_weapon
+	fighter.weapon_condition = inv.condition(&"arma") if arma != null else 1.0
+	fighter.shield = new_shield
+	fighter.shield_broken = new_shield != null and inv.condition(&"escudo") <= 0.0
+	var head: ItemData = inv.equipped_item(&"cabeca")
+	var body_piece: ItemData = inv.equipped_item(&"corpo")
+	var head_armor: Dictionary = head.armor() if head != null and inv.condition(&"cabeca") > 0.0 else {}
+	var body_armor: Dictionary = body_piece.armor() if body_piece != null and inv.condition(&"corpo") > 0.0 else {}
+	fighter.armor_by_part = {&"cabeca": head_armor, &"tronco": body_armor, &"braco": body_armor, &"perna": {}}
+	_load_ratio = inv.load_ratio(fighter.forca)
+	fighter.cost_mult = Inventory.stamina_cost_mult(_load_ratio)
+	fighter.regen_mult = Inventory.regen_mult(inv.worn_weight())
+	_model.set_gear(head, body_piece)
+	if gear_changed and _poser != null:
+		_poser.refresh_gear()
+
+
+## Peso carregado / capacidade (1 = no limite).
+func load_ratio() -> float:
+	return _load_ratio
+
+
+func _on_gear_worn(slot: StringName, amount: float) -> void:
+	var item: ItemData = inventory.equipped_item(slot)
+	if item != null and inventory.wear(slot, amount):
+		notice.emit("%s quebrou." % item.display_name)
+
+
+## Enfaixa a ferida que mais sangra (tecla B). Gasta uma atadura.
+func use_bandage() -> bool:
+	if inventory.count(&"ataduras") <= 0:
+		notice.emit("Sem ataduras.")
+		return false
+	if not fighter.wounds.bandage():
+		notice.emit("Nada sangrando.")
+		return false
+	inventory.consume(&"ataduras")
+	notice.emit("Ferida enfaixada. Restam %d ataduras." % inventory.count(&"ataduras"))
+	return true
 
 
 func get_model() -> PlayerModel:
@@ -153,6 +222,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"kick"):
 		_combat_action()
 		fighter.kick()
+	elif event.is_action_pressed(&"bandage") and fighter.can_act():
+		use_bandage()
 
 
 func _notification(what: int) -> void:
@@ -189,7 +260,7 @@ func _physics_process(delta: float) -> void:
 	_stance_timer = maxf(_stance_timer - delta, 0.0)
 	var stance: bool = in_stance()
 	_poser.stance_target = 1.0 if stance else 0.0
-	sprinting = Input.is_action_pressed(&"sprint") and input != Vector2.ZERO and not stance
+	sprinting = Input.is_action_pressed(&"sprint") and input != Vector2.ZERO and not stance 			and Inventory.can_sprint(_load_ratio) and fighter.wounds.can_sprint()
 	if sprinting and crouching:
 		set_crouching(false)  # correr levanta o personagem
 
@@ -202,6 +273,8 @@ func _physics_process(delta: float) -> void:
 	var speed: float = minf(target_speed(sprinting, crouching), COMBAT_SPEED) if stance else target_speed(sprinting, crouching)
 	if fighter.state in [Fighter.State.STAGGER, Fighter.State.KICK]:
 		speed *= 0.3
+	# Peso demais e perna quebrada deixam lento.
+	speed *= Inventory.speed_mult(_load_ratio) * fighter.wounds.leg_mult()
 	var target: Vector3 = dir * speed
 	var accel: float = GROUND_ACCEL if is_on_floor() else AIR_ACCEL
 	# O andar fica separado do empurrão, senão o empurrão se soma a cada frame.

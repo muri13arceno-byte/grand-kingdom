@@ -55,6 +55,11 @@ signal rebuilt
 
 ## Ficha usada. Troque com apply_sheet() para remontar o corpo.
 var sheet: CharacterSheet
+## Armadura vestida (M4): elmo e peça do corpo (null = nada). Troque com set_gear().
+var head_gear: ItemData = null
+var body_gear: ItemData = null
+## Braçadeira do grupo na briga (cor; transparente = sem).
+var armband: Color = Color(0, 0, 0, 0)
 var skeleton: Skeleton3D
 var anim_tree: AnimationTree
 
@@ -88,6 +93,17 @@ func apply_sheet(new_sheet: CharacterSheet) -> void:
 	skeleton = null
 	anim_tree = null
 	_build()
+
+
+## Veste elmo e peça do corpo. Só remonta o corpo se mudou algo.
+func set_gear(head: ItemData, body_piece: ItemData, band: Color = armband) -> void:
+	if head == head_gear and body_piece == body_gear and band == armband:
+		return
+	head_gear = head
+	body_gear = body_piece
+	armband = band
+	if sheet != null and is_inside_tree():
+		apply_sheet(sheet)
 
 
 func _build() -> void:
@@ -166,9 +182,12 @@ func _dress(body_mesh: MeshInstance3D) -> void:
 	var face: Dictionary = _shape_face(body, eyes, brows)
 	_paint_skin(body, face)
 	_dress_clothes(body)
+	_dress_gear(body, face)
 	_add_marks(body, face)
 	var style: Dictionary = CharacterOptions.find(&"hair_style", sheet.hair_style)
-	_add_hair_piece(_hair_model(), _hair_model_for(), "Hair", hair, float(style.get("spec", 0.0)))
+	# Com elmo, o cabelo fica escondido debaixo dele.
+	if head_gear == null:
+		_add_hair_piece(_hair_model(), _hair_model_for(), "Hair", hair, float(style.get("spec", 0.0)))
 	if sheet.beard == &"cheia" and not sheet.is_female():
 		_add_hair_piece("Hair_Beard", &"masculino", "Beard", hair)
 
@@ -225,6 +244,39 @@ func _dress_clothes(body: ClothBuilder.Body) -> void:
 		var tie: Vector3 = roll_center + roll_basis * Vector3(0, 0.27 * side, 0)
 		ClothBuilder.attach(body, ClothBuilder.blob(body, "spine_02", tie, Vector3(0.105, 0.022, 0.105), roll_basis),
 				"BlanketTie", material(_outfit("rope")))
+
+
+## Armadura por cima da roupa (M4): gambeson acolchoado, elmo e braçadeira.
+func _dress_gear(body: ClothBuilder.Body, face: Dictionary) -> void:
+	var pel: float = body.rest_pos("pelvis").y
+	if body_gear != null:
+		var thick: float = 0.045 if body_gear.armor_blunt >= 0.2 else 0.032
+		var cloth: Dictionary[String, Vector2] = {"pelvis": Vector2(0, 1), "spine_01": Vector2(0, 1), "spine_02": Vector2(0, 1),
+				"spine_03": Vector2(0, 1), "clavicle_l": Vector2(0, 1), "clavicle_r": Vector2(0, 1),
+				"upperarm_l": Vector2(0, 1), "upperarm_r": Vector2(0, 1),
+				"lowerarm_l": Vector2(0, 0.4), "lowerarm_r": Vector2(0, 0.4)}
+		var neck: float = body.rest_pos("neck_01").y
+		var mat: ShaderMaterial = material(body_gear.color, Palette.SHADOW_TINT, 0.05)
+		# Costuras do acolchoado: faixas verticais mais escuras a cada 5 cm.
+		var quilt: Callable = func(p: Vector3, _bone: int) -> Color:
+			return Color(0.8, 0.8, 0.8) if fposmod(p.x + 0.4, 0.05) < 0.007 and p.y < neck - 0.04 else Color.WHITE
+		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(cloth, Vector2(pel - 0.03, neck - 0.01)),
+				thick, quilt), "Gambeson", mat)
+		ClothBuilder.attach(body, ClothBuilder.skirt(body, pel + 0.05, pel - 0.27, 1.32, thick + 0.012, 0.0, 1.0),
+				"GambesonHem", mat)
+		ClothBuilder.attach(body, ClothBuilder.skirt(body, pel + 0.06, pel + 0.025, 1.0, thick + 0.02, 0.012, 0.0),
+				"GambesonBelt", material(body_gear.trim_color, Palette.SHADOW_TINT, 0.25))
+	if head_gear != null:
+		var eye: Vector3 = face["eye"]
+		var helm: Dictionary[String, Vector2] = {"Head": Vector2(0, 1)}
+		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(helm, Vector2(eye.y + 0.032, INF)), 0.03),
+				"Helmet", material(head_gear.color, Palette.SHADOW_TINT, 0.9))
+		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(helm,
+				Vector2(eye.y + 0.032, eye.y + 0.05)), 0.038), "HelmetRim", material(head_gear.trim_color, Palette.SHADOW_TINT, 0.3))
+	if armband.a > 0.0:
+		var band: Dictionary[String, Vector2] = {"upperarm_l": Vector2(0.35, 0.6)}
+		ClothBuilder.attach(body, ClothBuilder.shell(body, ClothBuilder.Region.new(band), 0.06 if body_gear != null else 0.035),
+				"Armband", material(armband))
 
 
 ## Rosto: idade, formato, nariz, boca e orelhas por deformação (só perto da

@@ -233,7 +233,7 @@ func test_old_save_is_migrated() -> void:
 	var old: Dictionary = {"character": CharacterOptions.murilo().to_dict(), "coins": 12, "day": 3}
 	_write("1", JSON.stringify(old))
 	var migrated: Dictionary = _saves().call("read_slot", "1")
-	check_eq(migrated["version"], 1, "versão depois de migrar:")
+	check_eq(migrated["version"], SaveSystem.VERSION, "versão depois de migrar:")
 	check_eq(_saves().call("load_slot", "1"), OK, "carregar save antigo:")
 	check_eq(_gs().get(&"coins"), 12, "moedas do save antigo:")
 	check_eq((_gs().get(&"sheet") as CharacterSheet).first_name, "Murilo", "ficha do save antigo:")

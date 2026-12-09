@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"escudo_redondo"
+display_name = "Escudo redondo"
+description = "Escudo de tília com bossa de ferro, pintado com o azul de Valdória."
+kind = 2
+weight = 4.5
+value = 40
+max_durability = 220
+block_cost_mult = 0.5
+color = Color(0.23, 0.36, 0.6, 1)
+trim_color = Color(0.75, 0.77, 0.8, 1)

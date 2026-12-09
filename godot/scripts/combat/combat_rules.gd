@@ -43,6 +43,9 @@ const STAGGER_TIME: float = 0.6
 const PARRIED_STAGGER_TIME: float = 0.85
 const KICK_TIME: float = 0.5
 const KICK_REACH: float = 1.35
+## Empurrão com escudo (F com escudo): mais alcance e mais fôlego que o chute.
+const BASH_REACH: float = 1.5
+const COST_BASH: float = 22.0
 ## Golpe segurado até o fim bate até isto a mais.
 const HOLD_BONUS: float = 0.25
 
@@ -76,14 +79,35 @@ static func max_stamina(vigor: int) -> float:
 	return STAMINA_BASE + clampi(vigor, 1, 10) * STAMINA_PER_VIGOR
 
 
+## Lado oposto (o único que o escudo não cobre).
+static func opposite(dir: int) -> int:
+	match dir:
+		Dir.UP: return Dir.DOWN
+		Dir.DOWN: return Dir.UP
+		Dir.LEFT: return Dir.RIGHT
+	return Dir.LEFT
+
+
+## O bloqueio num lado para o golpe? Sem escudo, só o lado certo; com escudo
+## (escolha 1A do M4), o lado escolhido e os dois vizinhos, menos o oposto.
+static func covers(block_dir: int, attack_dir: int, shield: bool = false) -> bool:
+	if block_dir < 0:
+		return false
+	var side: int = incoming_side(attack_dir)
+	if block_dir == side:
+		return true
+	return shield and block_dir != opposite(side)
+
+
 ## Resultado de um golpe que alcançou o defensor.
 ## block_dir: lado bloqueado (-1 = sem bloqueio); block_age: há quanto tempo (s)
-## o bloqueio está levantado naquele lado.
+## o bloqueio está levantado naquele lado. shield: defensor com escudo inteiro.
+## Aparar só vale no lado exato, com ou sem escudo.
 static func resolve(attack_dir: int, block_dir: int, block_age: float, defender_stamina: float,
-		block_cost: float, esgrima: int = 0) -> Result:
-	if block_dir < 0 or block_dir != incoming_side(attack_dir):
+		block_cost: float, esgrima: int = 0, shield: bool = false) -> Result:
+	if not covers(block_dir, attack_dir, shield):
 		return Result.HIT
-	if block_age <= parry_window(esgrima):
+	if block_dir == incoming_side(attack_dir) and block_age <= parry_window(esgrima):
 		return Result.PARRIED
 	if defender_stamina < block_cost:
 		return Result.GUARD_BROKEN

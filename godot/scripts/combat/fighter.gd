@@ -21,6 +21,12 @@ signal kicked(target: Fighter, guard_broken: bool)
 signal downed
 ## Treino de habilidade pelo uso (ex.: &"esgrima", 1.0).
 signal skill_used(skill: StringName, xp: float)
+## Um golpe abriu uma ferida (ver Wounds).
+signal wounded(wound: Dictionary)
+## Ferida grave sarou: fica a cicatriz.
+signal scarred(wound: Dictionary)
+## Desgaste do equipamento: encaixe (arma, escudo, cabeca, corpo) e quanto.
+signal gear_worn(slot: StringName, amount: float)
 
 @export var weapon: WeaponData
 @export var display_name: String = ""
@@ -47,12 +53,32 @@ var block_age: float = 0.0
 var knockback: Vector3 = Vector3.ZERO
 ## Quem pode ser alvo. Vazio = qualquer lutador do grupo.
 var opponents: Array[Fighter] = []
+## Escudo equipado (null = sem). Quebrado não cobre mais nada.
+var shield: ItemData = null
+var shield_broken: bool = false
+## Armadura por parte do corpo (cabeca/tronco/braco/perna -> tipo -> redução).
+## Parte que não está aqui usa `armor`.
+var armor_by_part: Dictionary = {}
+## Estado da arma (0 = quebrada: bate pela metade).
+var weapon_condition: float = 1.0
+var wounds: Wounds = Wounds.new()
+## Peso carregado: multiplica o fôlego gasto e a recuperação.
+var cost_mult: float = 1.0
+var regen_mult: float = 1.0
+## Vida volta devagar sozinha depois de um tempo sem apanhar (até o limite das feridas).
+var regen_health: bool = false
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var _release_wanted: bool = false
 var _struck: bool = false
 var _stagger_time: float = 0.0
 var _since_spend: float = 99.0
 var _hold_at_release: float = 0.0
+var _since_hurt: float = 99.0
+var _bashing: bool = false
+
+const HEALTH_REGEN: float = 1.5
+const HEALTH_REGEN_DELAY: float = 6.0
 ## Dano do último golpe recebido (para quem bateu mostrar).
 var last_hit_amount: int = 0
 
@@ -62,10 +88,10 @@ func _ready() -> void:
 	reset_full()
 
 
-## Vida e stamina cheias, de pé e pronto.
+## Vida (até o limite das feridas) e stamina cheias, de pé e pronto.
 func reset_full() -> void:
-	max_stamina = CombatRules.max_stamina(vigor)
-	health = max_health
+	_update_max_stamina()
+	health = wounds.health_cap(max_health) if wounds != null else max_health
 	stamina = max_stamina
 	knockback = Vector3.ZERO
 	_set_state(State.READY)
@@ -88,6 +114,34 @@ func is_down() -> bool:
 
 func is_blocking() -> bool:
 	return state == State.BLOCK
+
+
+## Com escudo inteiro.
+func has_shield() -> bool:
+	return shield != null and not shield_broken
+
+
+## Armadura que vale numa parte do corpo.
+func armor_for(part: StringName) -> Dictionary:
+	return armor_by_part.get(part, armor)
+
+
+## Multiplicador do dano dos golpes deste lutador (arma quebrada, braço quebrado).
+func damage_mult() -> float:
+	return (0.5 if weapon_condition <= 0.0 else 1.0) * (wounds.arm_mult() if wounds != null else 1.0)
+
+
+## Encaixe de armadura que protege a parte (vazio = nenhum).
+static func armor_slot(part: StringName) -> StringName:
+	match part:
+		&"cabeca": return &"cabeca"
+		&"tronco", &"braco": return &"corpo"
+	return &""
+
+
+## O chute atual é um empurrão com escudo.
+func is_bashing() -> bool:
+	return state == State.KICK and _bashing
 
 
 func is_attacking() -> bool:
@@ -179,7 +233,8 @@ func kick() -> bool:
 		return false
 	block_dir = -1
 	_struck = false
-	_spend(CombatRules.COST_KICK)
+	_bashing = has_shield()
+	_spend(CombatRules.COST_BASH if _bashing else CombatRules.COST_KICK)
 	_set_state(State.KICK)
 	return true
 
@@ -191,46 +246,70 @@ func receive_attack(attacker: Fighter, dir: int, hold: float = 0.0) -> CombatRul
 	if state == State.DOWN:
 		return CombatRules.Result.MISS
 	var w: WeaponData = attacker.weapon
-	var cost: float = CombatRules.COST_BLOCK * w.weight_factor()
+	var cost: float = CombatRules.COST_BLOCK * w.weight_factor() * (shield.block_cost_mult if has_shield() else 1.0)
 	var my_block: int = block_dir if state == State.BLOCK else -1
-	var result: CombatRules.Result = CombatRules.resolve(dir, my_block, block_age, stamina, cost, esgrima)
+	var result: CombatRules.Result = CombatRules.resolve(dir, my_block, block_age, stamina, cost * cost_mult,
+			esgrima, has_shield())
 	var amount: int = 0
 	var type: CombatRules.DmgType = w.type_for(dir)
 	var push: Vector3 = _push_from(attacker)
+	var part: StringName = Wounds.part_for(dir, rng.randf())
+	var base: float = w.damage_for(dir) * attacker.damage_mult()
 	match result:
 		CombatRules.Result.HIT:
-			amount = CombatRules.damage(w.damage_for(dir), type, armor, attacker.forca, attacker.esgrima, hold)
+			amount = CombatRules.damage(base, type, armor_for(part), attacker.forca, attacker.esgrima, hold)
 			knockback += push * 2.2
+			_hurt_at(part, type, amount, base)
 			_take(amount, CombatRules.STAGGER_TIME)
 		CombatRules.Result.BLOCKED:
 			_spend(cost)
 			knockback += push * 1.2
 			skill_used.emit(&"esgrima", 1.0)
+			# O escudo apara o golpe e lasca; sem escudo, a arma é que sofre.
+			if has_shield():
+				gear_worn.emit(&"escudo", base * 0.12)
+			else:
+				gear_worn.emit(&"arma", base * 0.05)
 		CombatRules.Result.PARRIED:
 			skill_used.emit(&"esgrima", 2.5)
 		CombatRules.Result.GUARD_BROKEN:
 			stamina = 0.0
 			_since_spend = 0.0
 			stamina_changed.emit(stamina, max_stamina)
-			amount = int(ceil(CombatRules.damage(w.damage_for(dir), type, armor, attacker.forca, attacker.esgrima, hold) * 0.5))
+			amount = int(ceil(CombatRules.damage(base, type, armor_for(part), attacker.forca, attacker.esgrima, hold) * 0.5))
 			knockback += push * 2.6
+			_hurt_at(part, type, amount, base * 0.5)
 			_take(amount, CombatRules.STAGGER_TIME * 1.3)
 	last_hit_amount = amount
 	hit_taken.emit(attacker, result, amount, type)
 	return result
 
 
+## Ferida e desgaste da armadura onde o golpe pegou.
+func _hurt_at(part: StringName, type: CombatRules.DmgType, amount: int, base: float) -> void:
+	var slot: StringName = armor_slot(part)
+	if slot != &"":
+		gear_worn.emit(slot, base * 0.1)
+	if wounds == null:
+		return
+	var wound: Dictionary = Wounds.make(type, amount, part, max_health)
+	if not wound.is_empty():
+		wounds.add(wound)
+		wounded.emit(wound)
+
+
 ## Chute: quebra a guarda de quem bloqueia; em quem não bloqueia, só empurra.
-func receive_kick(attacker: Fighter) -> bool:
+## Empurrão com escudo (bash): empurra mais longe e derruba a guarda por mais tempo.
+func receive_kick(attacker: Fighter, bash: bool = false) -> bool:
 	if state == State.DOWN:
 		return false
 	var broke: bool = state == State.BLOCK
-	knockback += _push_from(attacker) * (3.4 if broke else 2.6)
+	knockback += _push_from(attacker) * (3.4 if broke else 2.6) * (1.2 if bash else 1.0)
 	if broke:
-		stamina = maxf(stamina - 20.0, 0.0)
+		stamina = maxf(stamina - (28.0 if bash else 20.0), 0.0)
 		_since_spend = 0.0
 		stamina_changed.emit(stamina, max_stamina)
-	_take(3.0, CombatRules.STAGGER_TIME * (1.4 if broke else 0.9))
+	_take(5.0 if bash else 3.0, CombatRules.STAGGER_TIME * (1.4 if broke else 0.9) * (1.2 if bash else 1.0))
 	return broke
 
 
@@ -245,9 +324,11 @@ func tick(delta: float) -> void:
 	state_time += delta
 	block_age += delta
 	_since_spend += delta
+	_since_hurt += delta
 	knockback = knockback.lerp(Vector3.ZERO, 1.0 - exp(-KNOCKBACK_DECAY * delta))
+	_tick_wounds(delta)
 	if state != State.DOWN and _since_spend >= CombatRules.STAMINA_REGEN_DELAY and stamina < max_stamina:
-		var rate: float = CombatRules.STAMINA_REGEN * (0.5 if state == State.BLOCK else 1.0)
+		var rate: float = CombatRules.STAMINA_REGEN * regen_mult * (0.5 if state == State.BLOCK else 1.0)
 		stamina = minf(stamina + rate * delta, max_stamina)
 		stamina_changed.emit(stamina, max_stamina)
 	match state:
@@ -278,6 +359,39 @@ func tick(delta: float) -> void:
 
 
 
+## Feridas: sangramento tira vida, febre tira fôlego, ferida grave que sara vira cicatriz.
+func _tick_wounds(delta: float) -> void:
+	if wounds == null:
+		return
+	for scar: Dictionary in wounds.tick(delta):
+		scarred.emit(scar)
+	_update_max_stamina()
+	if state == State.DOWN:
+		return
+	var bleed: float = wounds.bleed_rate()
+	if bleed > 0.0:
+		health = maxf(health - bleed * delta, 0.0)
+		health_changed.emit(health, max_health)
+		if health <= 0.0:
+			block_dir = -1
+			_set_state(State.DOWN)
+			downed.emit()
+	elif regen_health and _since_hurt >= HEALTH_REGEN_DELAY:
+		var cap: float = wounds.health_cap(max_health)
+		if health < cap:
+			health = minf(health + HEALTH_REGEN * delta, cap)
+			health_changed.emit(health, max_health)
+
+
+func _update_max_stamina() -> void:
+	var m: float = CombatRules.max_stamina(vigor) * (wounds.stamina_mult() if wounds != null else 1.0)
+	if not is_equal_approx(m, max_stamina):
+		max_stamina = m
+		if stamina > m:
+			stamina = m
+		stamina_changed.emit(stamina, max_stamina)
+
+
 func _strike() -> void:
 	var target: Fighter = find_target(weapon.reach)
 	if target == null:
@@ -285,6 +399,8 @@ func _strike() -> void:
 		return
 	var result: CombatRules.Result = target.receive_attack(self, attack_dir, _hold_at_release)
 	var amount: int = target.last_hit_amount
+	if result != CombatRules.Result.MISS:
+		gear_worn.emit(&"arma", 1.0)
 	if result == CombatRules.Result.HIT or result == CombatRules.Result.GUARD_BROKEN:
 		skill_used.emit(&"esgrima", 2.0)
 	if result == CombatRules.Result.PARRIED:
@@ -294,10 +410,12 @@ func _strike() -> void:
 
 
 func _kick_hit() -> void:
-	var target: Fighter = find_target(CombatRules.KICK_REACH)
+	var target: Fighter = find_target(CombatRules.BASH_REACH if _bashing else CombatRules.KICK_REACH)
 	if target == null:
 		return
-	var broke: bool = target.receive_kick(self)
+	var broke: bool = target.receive_kick(self, _bashing)
+	if _bashing:
+		gear_worn.emit(&"escudo", 2.0)
 	kicked.emit(target, broke)
 
 
@@ -325,6 +443,7 @@ func find_target(reach: float) -> Fighter:
 
 func _take(amount: float, stagger: float) -> void:
 	health = maxf(health - amount, 0.0)
+	_since_hurt = 0.0
 	health_changed.emit(health, max_health)
 	block_dir = -1
 	if health <= 0.0:
@@ -336,7 +455,7 @@ func _take(amount: float, stagger: float) -> void:
 
 
 func _spend(amount: float) -> void:
-	stamina = maxf(stamina - amount, 0.0)
+	stamina = maxf(stamina - amount * cost_mult, 0.0)
 	_since_spend = 0.0
 	stamina_changed.emit(stamina, max_stamina)
 
@@ -357,8 +476,10 @@ func _set_state(s: State) -> void:
 	state_changed.emit(s)
 
 
+## Velocidade do golpe: a da arma, mais lenta com braço quebrado.
 func _speed() -> float:
-	return weapon.speed if weapon != null else 1.0
+	var arm: float = wounds.arm_mult() if wounds != null else 1.0
+	return (weapon.speed if weapon != null else 1.0) * (0.5 + 0.5 * arm)
 
 
 func _windup_time() -> float:

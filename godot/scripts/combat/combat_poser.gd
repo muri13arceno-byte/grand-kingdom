@@ -36,6 +36,16 @@ const TWIST_WINDUP: Dictionary = {D.RIGHT: Vector2(-0.6, 0.0), D.LEFT: Vector2(0
 const TWIST_STRIKE: Dictionary = {D.RIGHT: Vector2(0.45, 0.12), D.LEFT: Vector2(-0.5, 0.12), D.UP: Vector2(0.05, 0.4), D.DOWN: Vector2(0.15, 0.3)}
 
 const ELBOW_POLE: Vector3 = Vector3(-0.75, 0.8, -0.4)
+## Escudo na mão esquerda (M4): guarda, bloqueio por lado e empurrão.
+const SHIELD_GUARD: Vector3 = Vector3(0.26, 1.08, 0.36)
+const SHIELD_BLOCK: Dictionary = {
+	D.LEFT: Vector3(0.32, 1.22, 0.42),
+	D.RIGHT: Vector3(-0.08, 1.22, 0.46),
+	D.UP: Vector3(0.12, 1.55, 0.4),
+	D.DOWN: Vector3(0.14, 0.88, 0.46),
+}
+const SHIELD_BASH: Vector3 = Vector3(0.12, 1.18, 0.72)
+const ELBOW_POLE_L: Vector3 = Vector3(0.75, 0.8, -0.4)
 const FOOT_REST: Vector3 = Vector3(-0.12, 0.08, 0.05)
 const FOOT_KICK: Vector3 = Vector3(-0.08, 0.72, 0.78)
 const KNEE_POLE: Vector3 = Vector3(-0.15, 0.6, 1.2)
@@ -59,6 +69,11 @@ var _hand_pos: Vector3 = GUARD[0]
 var _blade: Vector3 = GUARD[1]
 var _twist_now: Vector2 = Vector2.ZERO
 var _shake: float = 0.0
+var _hand_l: Node3D
+var _elbow_l: Node3D
+var _shield: Node3D
+var _arm_l_ik: TwoBoneIK3D
+var _shield_pos: Vector3 = SHIELD_GUARD
 
 
 func setup(model: PlayerModel, f: Fighter) -> void:
@@ -70,9 +85,13 @@ func setup(model: PlayerModel, f: Fighter) -> void:
 	_elbow = _marker("ElbowPole")
 	_foot = _marker("FootTarget")
 	_knee = _marker("KneePole")
+	_hand_l = _marker("ShieldHandTarget")
+	_elbow_l = _marker("ShieldElbowPole")
 	_elbow.position = ELBOW_POLE * _scale
+	_elbow_l.position = ELBOW_POLE_L * _scale
 	_knee.position = KNEE_POLE * _scale
 	_build_weapon()
+	_build_shield()
 	_attach_modifiers()
 	model.rebuilt.connect(_attach_modifiers)
 	_apply(0.0)
@@ -95,6 +114,7 @@ func _attach_modifiers() -> void:
 	skel.add_child(_twist)
 	_arm_ik = _ik(skel, "ArmIK", "upperarm_r", "lowerarm_r", "hand_r", _hand, _elbow)
 	_leg_ik = _ik(skel, "LegIK", "thigh_r", "calf_r", "foot_r", _foot, _knee)
+	_arm_l_ik = _ik(skel, "ShieldArmIK", "upperarm_l", "lowerarm_l", "hand_l", _hand_l, _elbow_l)
 
 
 func _ik(skel: Skeleton3D, n: String, root: String, mid: String, end: String,
@@ -112,11 +132,24 @@ func _ik(skel: Skeleton3D, n: String, root: String, mid: String, end: String,
 	return ik
 
 
+## Troca arma e escudo (equipamento mudou).
+func refresh_gear() -> void:
+	if _weapon != null:
+		_weapon.free()
+	if _shield != null:
+		_shield.free()
+	_build_weapon()
+	_build_shield()
+
+
 func _build_weapon() -> void:
 	_weapon = Node3D.new()
 	_weapon.name = "Weapon"
 	_hand.add_child(_weapon)
 	var w: WeaponData = fighter.weapon
+	# Punhos: nada na mão.
+	if w != null and w.blade_length <= 0.0:
+		return
 	var length: float = w.blade_length if w != null else 0.8
 	var blade_c: Color = w.blade_color if w != null else Color("#C9CED6")
 	var grip_c: Color = w.grip_color if w != null else Palette.TIMBER
@@ -128,14 +161,54 @@ func _build_weapon() -> void:
 	_weapon.scale = Vector3.ONE * _scale
 
 
-func _part(size: Vector3, pos: Vector3, color: Color, spec: float) -> void:
+func _part(size: Vector3, pos: Vector3, color: Color, spec: float, parent: Node3D = null) -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	var box: BoxMesh = BoxMesh.new()
 	box.size = size
 	mi.mesh = box
 	mi.material_override = PlayerModel.material(color, Palette.SHADOW_TINT, spec)
 	mi.position = pos
-	_weapon.add_child(mi)
+	(parent if parent != null else _weapon).add_child(mi)
+
+
+## Escudo redondo feito por código: tábuas, aro e bossa de ferro. Fica na frente
+## da mão esquerda, com a face para +Z (para frente do personagem).
+func _build_shield() -> void:
+	_shield = Node3D.new()
+	_shield.name = "Shield"
+	_hand_l.add_child(_shield)
+	var item: ItemData = fighter.shield
+	if item == null:
+		return
+	var disc: CylinderMesh = CylinderMesh.new()
+	disc.top_radius = 0.3
+	disc.bottom_radius = 0.3
+	disc.height = 0.035
+	disc.radial_segments = 28
+	_shield_piece(disc, Vector3(0, 0, 0.07), item.color, 0.05)
+	var rim: TorusMesh = TorusMesh.new()
+	rim.inner_radius = 0.285
+	rim.outer_radius = 0.315
+	rim.rings = 28
+	_shield_piece(rim, Vector3(0, 0, 0.07), item.trim_color, 0.6)
+	var boss: SphereMesh = SphereMesh.new()
+	boss.radius = 0.07
+	boss.height = 0.07
+	boss.is_hemisphere = true
+	_shield_piece(boss, Vector3(0, 0, 0.09), item.trim_color.lightened(0.1), 0.9)
+	# Tábuas: duas faixas escuras atravessadas.
+	for x: float in [-0.1, 0.1]:
+		_part(Vector3(0.012, 0.56, 0.006), Vector3(x, 0, 0.09), item.color.darkened(0.2), 0.0, _shield)
+	_shield.scale = Vector3.ONE * _scale
+
+
+func _shield_piece(mesh: Mesh, pos: Vector3, color: Color, spec: float) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = PlayerModel.material(color, Palette.SHADOW_TINT, spec)
+	mi.position = pos
+	mi.rotation.x = PI * 0.5  # eixo do disco para frente
+	_shield.add_child(mi)
 
 
 func _process(delta: float) -> void:
@@ -163,6 +236,9 @@ func desired_pose() -> Array:
 			return [(s[0] as Vector3).lerp(GUARD[0], e), (s[1] as Vector3).normalized().slerp((GUARD[1] as Vector3).normalized(), e),
 					(TWIST_STRIKE[f.attack_dir] as Vector2).lerp(Vector2.ZERO, e)]
 		Fighter.State.BLOCK:
+			# Com escudo, quem bloqueia é o escudo; a espada fica em guarda.
+			if f.has_shield():
+				return [GUARD[0], GUARD[1], Vector2(0.0, -0.05)]
 			var b: Array = BLOCK[maxi(f.block_dir, 0)]
 			return [b[0], b[1], Vector2(0.0, -0.05)]
 		Fighter.State.STAGGER:
@@ -194,13 +270,27 @@ func _apply(delta: float) -> void:
 	_hand.position = (_hand_pos + tremble) * _scale
 	_hand.basis = _blade_basis(_blade)
 	_weapon.visible = stance > 0.05
+	var shield_on: bool = fighter.has_shield()
+	_shield.visible = shield_on and stance > 0.05
+	var shield_want: Vector3 = SHIELD_GUARD
+	if fighter.state == Fighter.State.BLOCK and fighter.block_dir >= 0:
+		shield_want = SHIELD_BLOCK[fighter.block_dir]
+	elif fighter.state == Fighter.State.KICK and fighter.is_bashing():
+		shield_want = SHIELD_GUARD.lerp(SHIELD_BASH, sin(fighter.phase_progress() * PI))
+	_shield_pos = _shield_pos.lerp(shield_want, 1.0 if delta <= 0.0 else 1.0 - exp(-22.0 * delta))
+	_hand_l.position = _shield_pos * _scale
+	# Bloqueio por cima: a face do escudo vira um pouco para cima.
+	var tilt: float = -0.6 if fighter.state == Fighter.State.BLOCK and fighter.block_dir == D.UP else 0.0
+	_hand_l.basis = Basis(Vector3.RIGHT, tilt)
+	if _arm_l_ik != null:
+		_arm_l_ik.influence = stance if shield_on else 0.0
 	if _arm_ik != null:
 		_arm_ik.influence = stance
 		_twist.yaw = _twist_now.x * stance
 		_twist.pitch = _twist_now.y * stance
 	# Chute: o pé vai à frente e volta.
 	var kick: float = 0.0
-	if fighter.state == Fighter.State.KICK:
+	if fighter.state == Fighter.State.KICK and not fighter.is_bashing():
 		kick = sin(fighter.phase_progress() * PI)
 	_foot.position = FOOT_REST.lerp(FOOT_KICK, kick) * _scale
 	if _leg_ik != null:
