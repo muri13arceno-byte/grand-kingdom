@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"gibao_la"
+display_name = "Gibão de boa lã"
+description = "Lã boa de família rica. Esquenta, mas não para lâmina."
+kind = 4
+weight = 1.5
+value = 40
+max_durability = 80
+armor_cut = 0.08
+armor_pierce = 0.05
+armor_blunt = 0.1
+color = Color(0.36, 0.3, 0.42, 1)
+trim_color = Color(0.25, 0.2, 0.3, 1)

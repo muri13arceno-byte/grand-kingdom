@@ -69,3 +69,19 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Dagan: lê o golpe e bloqueia o lado certo ~68% das vezes, com reação de 0,14–0,34 s; chuta quem fica bloqueando mais de 1 s; recua quando cansa; ataca pelo lado que o jogador não guarda. Tapa-olho e cicatriz feitos como marcas de NPC (não aparecem na criação).
   - Pátio de treino ao lado da estrada, perto do começo (centro em x −20, z 12). Sair do pátio no meio da luta conta como fuga.
   - Física: camada 3 "npc"; o jogador colide com mundo e NPCs.
+
+## 2026-12-09 — M4 Feridas e ferro
+- **Escolhas do usuário (1A, 2A, 3A, 4B, confirmadas em 2026-12-09):** escudo cobre o lado escolhido e os dois vizinhos, botão direito levanta o escudo e o esquerdo ataca com a espada, F com escudo vira empurrão; briga em dois grupos de até 10, você num deles; atadura para o sangramento e curandeira paga para osso, ferida grave e infecção; peso tem limite duro: além da capacidade não dá para pegar mais nada (o que vem de casa entra sempre).
+- **Decidido por Claude (pode mudar):**
+  - Itens em `data/items/*.tres` (`ItemData`); o que o jogador carrega fica no `Inventory` (entradas com desgaste e quantidade) dentro do `GameState`. Preços em cobres, base do conserto (35% do valor pelo desgaste todo).
+  - Save versão 2: `items` (só nomes) virou `inventory`; saves antigos são convertidos (mesmos pertences, mais a espada de treino e 3 ataduras). Feridas e cicatrizes também vão para o save.
+  - Todo recruta começa com espada de treino e 3 ataduras. O equipamento das levas (gambeson, elmo, escudo de treino, usados a 80%) sai uma vez na bancada do armeiro.
+  - Capacidade: 20 kg + 4 por Força. Acima disso: −60% de velocidade por 100% a mais (mínimo 45%), sem correr, +80% de fôlego gasto. Armadura vestida: −10% na recuperação do fôlego a cada 6 kg.
+  - Onde o golpe pega sai da direção: de cima, mais cabeça; de lado, braço e tronco; estocada, tronco e perna. Armadura vale por parte (elmo na cabeça, gambeson no tronco e braços; perna sem armadura por enquanto).
+  - Feridas: golpe abaixo de 6 de dano não abre ferida. Grave a partir de 25% da vida (corte), 22% (furo); pancada de 22% no braço ou perna quebra o osso. Corte leve para de sangrar sozinho; grave só com atadura. Grave sem tratamento não sara, limita a vida (−12% cada) e infecciona em ~8 minutos (febre: −25% de vida e menos fôlego). Tratada, sara em 10 minutos de jogo e vira cicatriz.
+  - Vida volta sozinha devagar (1,5/s depois de 6 s sem apanhar) até o limite das feridas.
+  - Desmaiar sangrando fora de luta do pátio: acorda com 25% da vida, enfaixado, e perde todo o dinheiro (GDD, decisão 16). Equipamento fica (perder equipamento entra quando houver inimigos de verdade).
+  - Curandeira: tala 6 cobres, ferida grave 3, infecção 4. Arranhão ela enfaixa de graça.
+  - Briga: 19 recrutas com fichas sorteadas (semente fixa) entram no pátio um por quadro; assistem ao duelo encostados na cerca. No máximo 2 golpeando o mesmo alvo ao mesmo tempo. Tempo máximo 150 s (empate). Prêmio 3 cobres.
+  - Sem arma: punhos (impacto fraco). Escudo, elmo e gambeson feitos por código; com elmo o cabelo fica escondido.
+  - Teclas novas: I/Tab inventário, B atadura, R briga das levas.

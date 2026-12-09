@@ -13,7 +13,13 @@ var sheet: CharacterSheet = null
 ## Valores que começam pela ficha e depois mudam jogando.
 var attributes: Dictionary[StringName, int] = {}
 var skills: Dictionary[StringName, int] = {}
-var items: Array[String] = []
+## O que carrega e veste (M4). Os mesmos objetos a vida toda: quem escuta
+## `changed` não precisa se ligar de novo depois de um load.
+var inventory: Inventory = Inventory.new()
+## Ferimentos do jogador (o Fighter do jogador usa este mesmo objeto).
+var wounds: Wounds = Wounds.new()
+## Cicatrizes para sempre: {"part", "kind"}.
+var scars: Array[Dictionary] = []
 var reputation: Dictionary[StringName, int] = {}
 var quests: Array[Dictionary] = []
 ## Onde o jogador estava ao salvar (null = ponto inicial da cena).
@@ -31,7 +37,10 @@ func reset() -> void:
 	sheet = null
 	attributes.clear()
 	skills.clear()
-	items.clear()
+	inventory.from_dict({})
+	inventory.capacity_kg = INF
+	wounds.clear()
+	scars.clear()
 	reputation.clear()
 	quests.clear()
 	player_position = null
@@ -47,7 +56,8 @@ func start_new_game(new_sheet: CharacterSheet) -> void:
 	coins = d["coins"]
 	attributes.assign(d["attributes"])
 	skills.assign(d["skills"])
-	items.assign(d["items"])
+	inventory.fill_start(d["items"])
+	_update_capacity()
 	reputation.assign(d["reputation"])
 	var quest: Dictionary = d["quest"]
 	if not String(quest.get("title", "")).is_empty():
@@ -55,6 +65,21 @@ func start_new_game(new_sheet: CharacterSheet) -> void:
 	if d["can_read"]:
 		set_flag(&"sabe_ler", true)
 	EventBus.coins_changed.emit(coins)
+
+
+## Ferida grave sarou: cicatriz para sempre. Na cabeça, aparece no rosto.
+## Retorna o texto para mostrar na tela.
+func add_scar(wound: Dictionary) -> String:
+	var part: StringName = StringName(wound.get("part", &"tronco"))
+	var kind: StringName = StringName(wound.get("kind", &"corte"))
+	scars.append({"part": String(part), "kind": String(kind)})
+	if part == &"cabeca" and sheet != null:
+		var mark: StringName = &"cicatriz_bochecha" if kind == &"corte" and not sheet.marks.has(&"cicatriz_bochecha") 				else &"cicatriz_sobrancelha"
+		if not sheet.marks.has(mark):
+			sheet.marks.append(mark)
+	var text: String = "A ferida sarou e deixou uma cicatriz %s. Para sempre." % Wounds.part_phrase(part)
+	EventBus.scar_gained.emit(text)
+	return text
 
 
 ## Prática para subir um ponto: fica mais difícil quanto mais alto o nível.
@@ -121,7 +146,8 @@ func to_dict() -> Dictionary:
 	var out: Dictionary = {
 		"year": year, "day": day, "coins": coins,
 		"attributes": _str_keys(attributes), "skills": _str_keys(skills),
-		"items": items.duplicate(), "reputation": _str_keys(reputation),
+		"inventory": inventory.to_dict(), "wounds": wounds.to_array(), "scars": scars.duplicate(true),
+		"reputation": _str_keys(reputation),
 		"quests": quests.duplicate(true), "flags": flags,
 		"skill_xp": _str_keys(skill_xp),
 	}
@@ -143,9 +169,11 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	for skill_name: Variant in skills:
 		skills[skill_name] = clampi(skills[skill_name], 0, 100)
 	reputation = _int_dict(data.get("reputation", {}))
-	for item: Variant in _as_array(data.get("items", [])):
-		if item is String:
-			items.append(item)
+	inventory.from_dict(data.get("inventory", {}))
+	wounds.from_array(data.get("wounds", []))
+	for sc: Variant in _as_array(data.get("scars", [])):
+		if sc is Dictionary and Wounds.PARTS.has(StringName(str(sc.get("part", "")))):
+			scars.append({"part": str(sc["part"]), "kind": str(sc.get("kind", "corte"))})
 	for q: Variant in _as_array(data.get("quests", [])):
 		if q is Dictionary:
 			quests.append(q)
@@ -169,7 +197,13 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		attributes.assign(d["attributes"])
 		skills.assign(d["skills"])
 		reputation.assign(d["reputation"])
+	_update_capacity()
 	EventBus.coins_changed.emit(coins)
+
+
+## Peso máximo pela Força (escolha 4B: além disso não pega).
+func _update_capacity() -> void:
+	inventory.capacity_kg = Inventory.capacity(int(attributes.get(&"forca", 5)))
 
 
 static func _int(v: Variant, default: int) -> int:

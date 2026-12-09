@@ -8,7 +8,7 @@ extends Node
 signal saved(slot: String)
 signal loaded(slot: String)
 
-const VERSION: int = 1
+const VERSION: int = 2
 const SLOTS: Array[String] = ["1", "2", "3"]
 const AUTO: String = "auto"
 const DEFAULT_DIR: String = "user://saves"
@@ -210,6 +210,8 @@ static func migrate(data: Dictionary) -> Dictionary:
 		return {}
 	if version < 1:
 		out = _migrate_0_to_1(out)
+	if version < 2:
+		out = _migrate_1_to_2(out)
 	out["version"] = VERSION
 	return out
 
@@ -227,3 +229,19 @@ static func _migrate_0_to_1(data: Dictionary) -> Dictionary:
 		"sheet": data.get("sheet", data.get("character", {})),
 		"state": data.get("state", state),
 	}
+
+
+## Versão 1 (até o M3): pertences eram só nomes em "items". Viram o inventário
+## do M4 (os mesmos pertences, mais a espada de treino e as ataduras do Pátio).
+static func _migrate_1_to_2(data: Dictionary) -> Dictionary:
+	var state: Variant = data.get("state", {})
+	if not state is Dictionary:
+		return data
+	if not (state as Dictionary).has("inventory"):
+		var inv: Inventory = Inventory.new()
+		var items: Variant = state.get("items", [])
+		inv.fill_start(items if items is Array else [])
+		state["inventory"] = inv.to_dict()
+	(state as Dictionary).erase("items")
+	data["version"] = 2
+	return data
