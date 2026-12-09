@@ -480,3 +480,18 @@ func test_cancel_attack_strikes_no_one() -> void:
 	var before: float = p[1].health
 	_run(p, 0.75)
 	check_eq(p[1].health, before, "golpe cancelado não acerta:")
+
+
+func test_cancel_attack_in_release_strikes_no_one() -> void:
+	var p: Array[Fighter] = _pair()
+	p[0].start_attack(D.UP)
+	p[0].release_attack()
+	for i: int in 120:
+		if p[0].state == Fighter.State.RELEASE:
+			break
+		p[0].tick(1.0 / 60.0)
+	check_eq(p[0].state, Fighter.State.RELEASE, "chegou a soltar o golpe:")
+	p[0].cancel_attack()
+	var before: float = p[1].health
+	_run(p, 0.75)
+	check_eq(p[1].health, before, "golpe cancelado já solto não acerta:")
