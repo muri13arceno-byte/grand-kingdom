@@ -51,9 +51,9 @@ Você chega ao **Pátio das Levas, em Aldermarch (Valdória)**, como ninguém. C
 | Ferimentos | sangramento, ossos, infecção, cicatrizes permanentes, curandeira do pátio | M4 ✓ |
 | Habilidades por uso | Esgrima, Montaria, Arco, Liderança, Fala, Comércio, Medicina, Furtividade (Esgrima já sobe no M3) | M3 |
 | Inventário e equipamento | peso, durabilidade, conserto, escudo; briga das levas 10 contra 10 | M4 ✓ |
-| Diálogos e escolhas | árvores escritas com variações; sempre 4 falas com ícones de impacto; memória dos NPCs | M5 |
-| Missões e diário | principal, pessoais, facção, geradas | M5 |
-| Patentes | promoção por mérito vista por superiores | M5 |
+| Diálogos e escolhas | árvores escritas com variações; sempre 4 falas com ícones de impacto; memória dos NPCs | M5 ✓ |
+| Missões e diário | principal, pessoais, facção, geradas (M5: principal, secundária e pessoal; geradas no M8) | M5 ✓ |
+| Patentes | promoção por mérito vista por superiores (M5: até Soldado de Linha) | M5 ✓ |
 | Facções e reputação | −100 a +100; crimes com testemunhas | M6 |
 | Economia | cobre/prata/ouro, preços por região, oferta e procura | M6 |
 | Tempo e clima | dia/noite, estações, chuva, neblina, neve | M6 |
@@ -86,6 +86,7 @@ Toda vez que o jogador fala, aparecem **exatamente 4 falas** para escolher. Nunc
 | Livro + nome da habilidade | usa uma habilidade (ex.: Fala, Comércio) e pode falhar |
 | Ampulheta | consequência que só aparece mais tarde |
 | Coroa quebrada | marca permanente que pesa nos finais |
+| Divisa ▲/▼ | mérito aos olhos dos superiores (patente) |
 
 - Os ícones mostram **o que** muda e **para que lado** (1 a 3 setas para o tamanho), sem número exato. O peso do seinen fica: você sabe que vai custar, não quanto.
 - Passar o mouse ou o cursor do controle sobre o ícone mostra o texto (ex.: "Guarda de Aldermarch vai lembrar disso").

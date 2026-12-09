@@ -24,7 +24,7 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 24.0
-offset_top = -170.0
+offset_top = -200.0
 offset_right = 760.0
 offset_bottom = -24.0
 grow_vertical = 0
@@ -46,4 +46,5 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 18
 text = "WASD andar · Shift correr · C agachar · Espaço pular · V trocar câmera · E interagir · Esc menu (salvar)
 Clique esq. atacar · clique dir. bloquear · F chutar (com escudo: empurrão) · mexa o mouse para escolher a direção
-I inventário e ferimentos · B atadura · R briga das levas (perto do Dagan)"
+I inventário e ferimentos · J diário · B atadura · R briga das levas (perto do Dagan)
+E perto de alguém para conversar · 1 a 4 escolhem a fala"

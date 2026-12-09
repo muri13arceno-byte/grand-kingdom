@@ -27,6 +27,13 @@ var player_position: Variant = null
 var _flags: Dictionary[StringName, Variant] = {}
 ## Prática acumulada por habilidade (sobe pelo uso: ver train_skill).
 var skill_xp: Dictionary[StringName, float] = {}
+## Patente (índice em Ranks.LIST) e mérito visto pelos superiores (M5).
+var rank: int = 0
+var merit: int = 0
+## Memória dos NPCs: id do NPC → lista do que ele lembra (chaves das falas).
+var npc_memory: Dictionary[StringName, Array] = {}
+## Relação pessoal com cada NPC (-10 a +10).
+var relations: Dictionary[StringName, int] = {}
 
 
 func reset() -> void:
@@ -46,6 +53,10 @@ func reset() -> void:
 	player_position = null
 	_flags.clear()
 	skill_xp.clear()
+	rank = 0
+	merit = 0
+	npc_memory.clear()
+	relations.clear()
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -61,9 +72,10 @@ func start_new_game(new_sheet: CharacterSheet) -> void:
 	reputation.assign(d["reputation"])
 	var quest: Dictionary = d["quest"]
 	if not String(quest.get("title", "")).is_empty():
-		quests.append({"id": String(quest["id"]), "title": quest["title"], "desc": quest["desc"], "done": false})
+		quests.append(_new_quest(String(quest["id"]), String(quest["title"]), String(quest["desc"]), "pessoal"))
 	if d["can_read"]:
 		set_flag(&"sabe_ler", true)
+	_ensure_main_quest()
 	EventBus.coins_changed.emit(coins)
 
 
@@ -102,6 +114,117 @@ func train_skill(skill: StringName, xp: float) -> int:
 	if gained > 0:
 		EventBus.skill_raised.emit(skill, skills[skill])
 	return gained
+
+
+# ---------------------------------------------------------------- missões (M5)
+
+static func _new_quest(id: String, title: String, desc: String, kind: String) -> Dictionary:
+	return {"id": id, "title": title, "desc": desc, "kind": kind, "state": "ativa", "stage": "",
+		"done": false, "log": []}
+
+
+## Quem começa o jogo (ou abre um save de antes do M5) ainda não está alistado.
+func _ensure_main_quest() -> void:
+	if quest_state("alistamento") == "" and not has_flag(&"alistado"):
+		start_quest("alistamento")
+
+
+func find_quest(id: String) -> Dictionary:
+	for q: Dictionary in quests:
+		if String(q.get("id", "")) == id:
+			return q
+	return {}
+
+
+## "" (nunca começou), "ativa", "feita" ou "falhou".
+func quest_state(id: String) -> String:
+	var q: Dictionary = find_quest(id)
+	return "" if q.is_empty() else String(q.get("state", "ativa"))
+
+
+## Começa uma missão escrita (QuestBook). Já começada: não faz nada.
+func start_quest(id: String) -> bool:
+	if not QuestBook.has(id) or not find_quest(id).is_empty():
+		return false
+	var data: Dictionary = QuestBook.QUESTS[id]
+	var q: Dictionary = _new_quest(id, String(data["title"]), String(data["desc"]), String(data["kind"]))
+	quests.append(q)
+	_log_quest(q, String(data["desc"]))
+	EventBus.quest_changed.emit(id, "ativa")
+	return true
+
+
+func set_quest_stage(id: String, stage: String) -> void:
+	if quest_state(id) == "":
+		start_quest(id)
+	var q: Dictionary = find_quest(id)
+	if q.is_empty() or q["state"] != "ativa" or q["stage"] == stage:
+		return
+	q["stage"] = stage
+	var text: String = QuestBook.stage_text(id, stage)
+	if not text.is_empty():
+		_log_quest(q, text)
+	EventBus.quest_changed.emit(id, "ativa")
+
+
+## Encerra (feita ou falhou). Missão que nem tinha começado começa e já fecha.
+func finish_quest(id: String, ok: bool = true, note: String = "") -> void:
+	if quest_state(id) == "":
+		start_quest(id)
+	var q: Dictionary = find_quest(id)
+	if q.is_empty() or q["state"] != "ativa":
+		return
+	q["state"] = "feita" if ok else "falhou"
+	q["done"] = true
+	var text: String = note
+	if text.is_empty() and QuestBook.has(id):
+		text = String(QuestBook.QUESTS[id]["done"])
+	if not text.is_empty():
+		_log_quest(q, text)
+	EventBus.quest_changed.emit(id, q["state"])
+
+
+func _log_quest(q: Dictionary, text: String) -> void:
+	var log: Array = q.get("log", [])
+	log.append("Dia %d: %s" % [day, text])
+	q["log"] = log
+
+
+# ---------------------------------------------------------------- mérito e patente
+
+## Mérito aos olhos dos superiores (nunca mostrado como número: ver Ranks.opinion).
+func add_merit(amount: int) -> void:
+	merit = clampi(merit + amount, -50, 100)
+
+
+## Sobe uma patente (até onde esta versão permite). Retorna false se não subiu.
+func promote() -> bool:
+	if rank >= Ranks.MAX_RANK_NOW:
+		return false
+	rank += 1
+	EventBus.rank_changed.emit(rank)
+	return true
+
+
+# ---------------------------------------------------------------- NPCs
+
+func remember(npc: StringName, key: String) -> void:
+	var list: Array = npc_memory.get(npc, [])
+	if not list.has(key):
+		list.append(key)
+	npc_memory[npc] = list
+
+
+func remembers(npc: StringName, key: String) -> bool:
+	return (npc_memory.get(npc, []) as Array).has(key)
+
+
+func change_relation(npc: StringName, amount: int) -> void:
+	relations[npc] = clampi(int(relations.get(npc, 0)) + amount, -10, 10)
+
+
+func relation(npc: StringName) -> int:
+	return int(relations.get(npc, 0))
 
 
 func set_flag(flag: StringName, value: Variant = true) -> void:
@@ -150,6 +273,8 @@ func to_dict() -> Dictionary:
 		"reputation": _str_keys(reputation),
 		"quests": quests.duplicate(true), "flags": flags,
 		"skill_xp": _str_keys(skill_xp),
+		"rank": rank, "merit": merit,
+		"npc_memory": _str_keys(npc_memory), "relations": _str_keys(relations),
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -175,8 +300,8 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		if sc is Dictionary and Wounds.PARTS.has(StringName(str(sc.get("part", "")))):
 			scars.append({"part": str(sc["part"]), "kind": str(sc.get("kind", "corte"))})
 	for q: Variant in _as_array(data.get("quests", [])):
-		if q is Dictionary:
-			quests.append(q)
+		if q is Dictionary and q.get("id") is String:
+			quests.append(_read_quest(q))
 	var flags: Variant = data.get("flags", {})
 	if flags is Dictionary:
 		for f: Variant in flags:
@@ -188,6 +313,19 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		for k: Variant in xp:
 			if (xp[k] is int or xp[k] is float) and float(xp[k]) >= 0.0:
 				skill_xp[StringName(str(k))] = float(xp[k])
+	rank = clampi(_int(data.get("rank"), 0), 0, Ranks.LIST.size() - 1)
+	merit = clampi(_int(data.get("merit"), 0), -50, 100)
+	var mem: Variant = data.get("npc_memory", {})
+	if mem is Dictionary:
+		for k: Variant in mem:
+			var keys: Array = []
+			for item: Variant in _as_array(mem[k]):
+				if item is String:
+					keys.append(item)
+			npc_memory[StringName(str(k))] = keys
+	var rel: Dictionary[StringName, int] = _int_dict(data.get("relations", {}))
+	for k: StringName in rel:
+		relations[k] = clampi(rel[k], -10, 10)
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
@@ -198,7 +336,23 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		skills.assign(d["skills"])
 		reputation.assign(d["reputation"])
 	_update_capacity()
+	_ensure_main_quest()
 	EventBus.coins_changed.emit(coins)
+
+
+## Missão do save: saves de antes do M5 só tinham "done".
+static func _read_quest(q: Dictionary) -> Dictionary:
+	var done: bool = q.get("done") == true
+	var state: String = str(q.get("state", "feita" if done else "ativa"))
+	if not ["ativa", "feita", "falhou"].has(state):
+		state = "feita" if done else "ativa"
+	var log: Array = []
+	for line: Variant in _as_array(q.get("log", [])):
+		if line is String:
+			log.append(line)
+	return {"id": String(q["id"]), "title": str(q.get("title", "")), "desc": str(q.get("desc", "")),
+		"kind": str(q.get("kind", "principal" if QuestBook.has(String(q["id"])) else "pessoal")),
+		"state": state, "stage": str(q.get("stage", "")), "done": state != "ativa", "log": log}
 
 
 ## Peso máximo pela Força (escolha 4B: além disso não pega).
