@@ -39,8 +39,8 @@ var moon: DirectionalLight3D
 var env: Environment
 var sky: ProceduralSkyMaterial
 var stage: Node3D
-var rain: GPUParticles3D
-var snow: GPUParticles3D
+var rain: CPUParticles3D
+var snow: CPUParticles3D
 
 ## Valores suavizados (a troca de clima não pula de uma vez).
 var rain_amount: float = 0.0
@@ -64,14 +64,13 @@ func setup(world: Node3D) -> void:
 	moon = DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.light_color = MOON_COLOR
-	moon.shadow_enabled = true
-	moon.shadow_blur = 2.0
-	moon.directional_shadow_max_distance = 80.0
+	# Sem sombra: uma segunda luz direcional com sombra deixa o chão quadriculado.
+	moon.shadow_enabled = false
 	moon.light_energy = 0.0
 	moon.visible = false
 	add_child(moon)
-	rain = _particles("Rain", 2400, Vector3(0.025, 0.7, 0.025), Color(0.78, 0.84, 0.95, 0.5), 17.0, 0.0, 0.9)
-	snow = _particles("Snow", 1600, Vector3(0.09, 0.09, 0.09), Color(1, 1, 1, 0.95), 1.6, 0.6, 7.0)
+	rain = _particles("Rain", 3000, Vector3(0.03, 0.9, 0.03), Color(0.82, 0.88, 1.0, 0.5), 17.0, 0.0, 0.9)
+	snow = _particles("Snow", 1600, Vector3(0.06, 0.06, 0.06), Color(1, 1, 1, 0.95), 1.6, 0.6, 7.0)
 	snap()
 
 
@@ -106,7 +105,7 @@ func refresh(delta: float) -> void:
 	_apply_sun(minute, day, season, light, dusk)
 	_apply_sky(light, dusk)
 	_apply_lights(light)
-	_apply_particles()
+	_apply_particles(light)
 	var t: float = float(Calendar.day_of_season(day) - 1) / float(maxi(Calendar.DAYS_PER_SEASON - 1, 1))
 	RenderingServer.global_shader_parameter_set(&"season_tint", season_tint(season, t))
 	RenderingServer.global_shader_parameter_set(&"snow_amount", snow_cover)
@@ -189,49 +188,70 @@ func _apply_lights(light: float) -> void:
 		l.visible = e > 0.02
 
 
-func _apply_particles() -> void:
+func _apply_particles(light: float) -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var at: Vector3 = cam.global_position if cam != null else Vector3.ZERO
-	for p: GPUParticles3D in [rain, snow]:
+	for p: CPUParticles3D in [rain, snow]:
 		p.global_position = at + Vector3(0, 9.0, 0)
-	rain.emitting = rain_amount > 0.05
-	rain.amount_ratio = clampf(rain_amount, 0.0, 1.0)
-	snow.emitting = snow_amount > 0.05
-	snow.amount_ratio = clampf(snow_amount, 0.0, 1.0)
+	# Sempre emitindo (já cheio ao começar a chover); a quantidade é o que muda.
+	rain.visible = rain_amount > 0.05
+	_fade(rain, rain_amount, light)
+	snow.visible = snow_amount > 0.05
+	_fade(snow, snow_amount, light)
+
+
+## Chuva e neve fracas ou fortes: mesma quantidade, mais ou menos visíveis.
+## De noite as gotas e os flocos escurecem junto (o material não recebe luz).
+func _fade(p: CPUParticles3D, amount: float, light: float) -> void:
+	var mat: StandardMaterial3D = (p.mesh as PrimitiveMesh).material as StandardMaterial3D
+	var base: Color = p.get_meta(&"base_color")
+	var dim: float = lerpf(0.3, 1.0, light)
+	mat.albedo_color = Color(base.r * dim, base.g * dim, base.b * dim, base.a * clampf(amount, 0.0, 1.0))
 
 
 func _particles(node_name: String, count: int, size: Vector3, color: Color, speed: float,
-		turbulence: float, life: float) -> GPUParticles3D:
-	var p: GPUParticles3D = GPUParticles3D.new()
+		turbulence: float, life: float) -> CPUParticles3D:
+	# CPUParticles: funciona igual em qualquer placa (e no renderizador por software dos prints).
+	var p: CPUParticles3D = CPUParticles3D.new()
 	p.name = node_name
 	p.amount = count
 	p.lifetime = life
 	p.preprocess = life
-	p.emitting = false
-	p.visibility_aabb = AABB(Vector3(-24, -24, -24), Vector3(48, 34, 48))
+	p.emitting = true
+	p.visible = false
+	p.local_coords = false
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	pm.emission_box_extents = Vector3(20, 1, 20)
-	pm.direction = Vector3(0.08, -1, 0.04)
-	pm.spread = 3.0 if turbulence <= 0.0 else 25.0
-	pm.initial_velocity_min = speed * 0.85
-	pm.initial_velocity_max = speed * 1.15
-	pm.gravity = Vector3(0, -speed * 0.2, 0)
-	if turbulence > 0.0:
-		pm.turbulence_enabled = true
-		pm.turbulence_noise_strength = turbulence
-		pm.turbulence_noise_scale = 2.0
-	p.process_material = pm
-	var mesh: QuadMesh = QuadMesh.new()
-	mesh.size = Vector2(size.x, size.y)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(18, 1, 18)
+	p.direction = Vector3(0.08, -1, 0.04)
+	p.spread = 3.0 if turbulence <= 0.0 else 25.0
+	p.initial_velocity_min = speed * 0.85
+	p.initial_velocity_max = speed * 1.15
+	p.gravity = Vector3(turbulence * 0.6, -speed * 0.2, 0)
+	# Gota: traço fino; floco: bolinha (um quad quadrado vira um quadrado branco de perto).
+	var mesh: PrimitiveMesh
+	if size.y > size.x * 2.0:
+		var quad: QuadMesh = QuadMesh.new()
+		quad.size = Vector2(size.x, size.y)
+		mesh = quad
+	else:
+		var ball: SphereMesh = SphereMesh.new()
+		ball.radius = size.x * 0.5
+		ball.height = size.x
+		ball.radial_segments = 6
+		ball.rings = 3
+		mesh = ball
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = color
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if size.y > size.x * 2.0 else BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true
+	if mesh is QuadMesh:
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		mat.billboard_keep_scale = true
+	# Depois do contorno de tela (que redesenha a cena sem o que é transparente).
+	mat.render_priority = 10
 	mesh.material = mat
-	p.draw_pass_1 = mesh
+	p.mesh = mesh
+	p.set_meta(&"base_color", color)
 	add_child(p)
 	return p
