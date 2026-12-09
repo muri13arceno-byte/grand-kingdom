@@ -15,6 +15,9 @@ const CAPACITY_PER_FORCA: float = 4.0
 ## Conserto: fração do valor do item cobrada pelo desgaste todo (mínimo 1 cobre).
 const REPAIR_RATE: float = 0.35
 
+## Peso máximo (kg) que dá para carregar (escolha 4B do M4: além disso não pega).
+## INF = sem limite (testes e ferramentas). O jogo põe capacity(forca).
+var capacity_kg: float = INF
 var entries: Array[Dictionary] = []
 ## Encaixe -> uid da entrada equipada.
 var equipped: Dictionary[StringName, int] = {}
@@ -38,18 +41,28 @@ static func entry_name(entry: Dictionary) -> String:
 ## umas ataduras (todo recruta do Pátio ganha).
 func fill_start(origin_items: Array) -> void:
 	from_dict({})
+	var cap: float = capacity_kg
+	capacity_kg = INF  # o que se traz de casa entra sempre
 	equip(add(&"espada_treino"))
 	add(&"ataduras", 3)
 	for text: Variant in origin_items:
 		if text is String:
 			add_origin_item(text)
+	capacity_kg = cap
+
+
+## Cabe mais n desse item sem passar do limite?
+func can_carry(id: StringName, n: int = 1) -> bool:
+	var item: ItemData = ItemCatalog.get_item(id)
+	return item != null and total_weight() + item.weight * n <= capacity_kg + 0.001
 
 
 ## Acrescenta n itens. condition (0..1) = como o item chega (1 = novo).
-## Retorna o uid da entrada (pilhas juntam na mesma entrada).
+## Retorna o uid da entrada (pilhas juntam na mesma entrada), ou -1 se o item
+## não existe ou passaria do peso máximo.
 func add(id: StringName, n: int = 1, condition: float = 1.0, misc_name: String = "") -> int:
 	var item: ItemData = ItemCatalog.get_item(id)
-	if item == null or n <= 0:
+	if item == null or n <= 0 or not can_carry(id, n):
 		return -1
 	if item.stackable:
 		for e: Dictionary in entries:
@@ -206,20 +219,6 @@ static func capacity(forca: int) -> float:
 
 func load_ratio(forca: int) -> float:
 	return total_weight() / capacity(forca)
-
-
-## Velocidade com peso demais (escolha 4A: pode carregar, mas fica lento).
-static func speed_mult(ratio: float) -> float:
-	return clampf(1.0 - maxf(ratio - 1.0, 0.0) * 0.6, 0.45, 1.0)
-
-
-static func can_sprint(ratio: float) -> bool:
-	return ratio <= 1.0
-
-
-## Gasto de fôlego com peso demais.
-static func stamina_cost_mult(ratio: float) -> float:
-	return 1.0 + maxf(ratio - 1.0, 0.0) * 0.8
 
 
 ## Recuperação de fôlego pelo peso vestido (6 kg = 10% mais lenta).

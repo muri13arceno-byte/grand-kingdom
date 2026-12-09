@@ -52,7 +52,6 @@ var _stance_timer: float = 0.0
 var _walk: Vector3 = Vector3.ZERO
 ## Inventário em uso (o do GameState; um vazio nas ferramentas sem autoload).
 var inventory: Inventory = Inventory.new()
-var _load_ratio: float = 0.0
 
 
 ## Velocidade alvo conforme o estado. Agachar tem prioridade sobre correr.
@@ -123,17 +122,11 @@ func apply_gear() -> void:
 	var head_armor: Dictionary = head.armor() if head != null and inv.condition(&"cabeca") > 0.0 else {}
 	var body_armor: Dictionary = body_piece.armor() if body_piece != null and inv.condition(&"corpo") > 0.0 else {}
 	fighter.armor_by_part = {&"cabeca": head_armor, &"tronco": body_armor, &"braco": body_armor, &"perna": {}}
-	_load_ratio = inv.load_ratio(fighter.forca)
-	fighter.cost_mult = Inventory.stamina_cost_mult(_load_ratio)
+	inv.capacity_kg = Inventory.capacity(fighter.forca)
 	fighter.regen_mult = Inventory.regen_mult(inv.worn_weight())
 	_model.set_gear(head, body_piece)
 	if gear_changed and _poser != null:
 		_poser.refresh_gear()
-
-
-## Peso carregado / capacidade (1 = no limite).
-func load_ratio() -> float:
-	return _load_ratio
 
 
 func _on_gear_worn(slot: StringName, amount: float) -> void:
@@ -262,7 +255,7 @@ func _physics_process(delta: float) -> void:
 	_stance_timer = maxf(_stance_timer - delta, 0.0)
 	var stance: bool = in_stance()
 	_poser.stance_target = 1.0 if stance else 0.0
-	sprinting = Input.is_action_pressed(&"sprint") and input != Vector2.ZERO and not stance 			and Inventory.can_sprint(_load_ratio) and fighter.wounds.can_sprint()
+	sprinting = Input.is_action_pressed(&"sprint") and input != Vector2.ZERO and not stance and fighter.wounds.can_sprint()
 	if sprinting and crouching:
 		set_crouching(false)  # correr levanta o personagem
 
@@ -275,8 +268,8 @@ func _physics_process(delta: float) -> void:
 	var speed: float = minf(target_speed(sprinting, crouching), COMBAT_SPEED) if stance else target_speed(sprinting, crouching)
 	if fighter.state in [Fighter.State.STAGGER, Fighter.State.KICK]:
 		speed *= 0.3
-	# Peso demais e perna quebrada deixam lento.
-	speed *= Inventory.speed_mult(_load_ratio) * fighter.wounds.leg_mult()
+	# Perna quebrada deixa lento.
+	speed *= fighter.wounds.leg_mult()
 	var target: Vector3 = dir * speed
 	var accel: float = GROUND_ACCEL if is_on_floor() else AIR_ACCEL
 	# O andar fica separado do empurrão, senão o empurrão se soma a cada frame.

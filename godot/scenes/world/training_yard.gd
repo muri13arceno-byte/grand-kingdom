@@ -204,6 +204,12 @@ func near_healer() -> bool:
 func use_rack() -> void:
 	var inv: Inventory = player.inventory
 	if not _state_flag(&"kit_levas", false):
+		var weight: float = 0.0
+		for id: StringName in KIT:
+			weight += ItemCatalog.get_item(id).weight
+		if inv.total_weight() + weight > inv.capacity_kg:
+			_line("Mestre Dagan", "Carregando tralha demais. Larga alguma coisa e volta.", 3.0)
+			return
 		for id: StringName in KIT:
 			inv.equip(inv.add(id, 1, 0.8))
 		_set_state_flag(&"kit_levas", true)

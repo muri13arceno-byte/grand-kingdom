@@ -38,6 +38,7 @@ func reset() -> void:
 	attributes.clear()
 	skills.clear()
 	inventory.from_dict({})
+	inventory.capacity_kg = INF
 	wounds.clear()
 	scars.clear()
 	reputation.clear()
@@ -56,6 +57,7 @@ func start_new_game(new_sheet: CharacterSheet) -> void:
 	attributes.assign(d["attributes"])
 	skills.assign(d["skills"])
 	inventory.fill_start(d["items"])
+	_update_capacity()
 	reputation.assign(d["reputation"])
 	var quest: Dictionary = d["quest"]
 	if not String(quest.get("title", "")).is_empty():
@@ -195,7 +197,13 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		attributes.assign(d["attributes"])
 		skills.assign(d["skills"])
 		reputation.assign(d["reputation"])
+	_update_capacity()
 	EventBus.coins_changed.emit(coins)
+
+
+## Peso máximo pela Força (escolha 4B: além disso não pega).
+func _update_capacity() -> void:
+	inventory.capacity_kg = Inventory.capacity(int(attributes.get(&"forca", 5)))
 
 
 static func _int(v: Variant, default: int) -> int:

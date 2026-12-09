@@ -115,8 +115,8 @@ func refresh() -> void:
 			_button(row, "Largar", inv.remove.bind(uid, int(e["n"])))
 	var ratio: float = inv.load_ratio(player.fighter.forca)
 	_weight.text = "Peso: %s de %s%s" % [_kg(inv.total_weight()).trim_suffix(" kg"), _kg(Inventory.capacity(player.fighter.forca)),
-		"  — pesado demais: mais lento e cansa mais" if ratio > 1.0 else ""]
-	_weight.add_theme_color_override(&"font_color", UiTheme.DANGER if ratio > 1.0 else UiTheme.INK_SOFT)
+		"  — cheio: largue algo para pegar mais" if ratio >= 0.97 else ""]
+	_weight.add_theme_color_override(&"font_color", UiTheme.DANGER if ratio >= 0.97 else UiTheme.INK_SOFT)
 	_clear(_body_box)
 	var f: Fighter = player.fighter
 	_body_box.add_child(UiTheme.small_label("Vida %d de %d (volta até %d)" % [int(f.health), int(f.max_health),

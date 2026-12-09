@@ -71,7 +71,7 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Física: camada 3 "npc"; o jogador colide com mundo e NPCs.
 
 ## 2026-12-09 — M4 Feridas e ferro
-- **Escolhas do usuário (1A, 2A, 3A, 4A, confirmadas em 2026-12-09 com "pode continuar"):** escudo cobre o lado escolhido e os dois vizinhos, F com escudo vira empurrão; briga em dois grupos de até 10, você num deles; atadura para o sangramento e curandeira paga para osso, ferida grave e infecção; peso demais deixa lento e cansa, mas não impede carregar.
+- **Escolhas do usuário (1A, 2A, 3A, 4B, confirmadas em 2026-12-09):** escudo cobre o lado escolhido e os dois vizinhos, botão direito levanta o escudo e o esquerdo ataca com a espada, F com escudo vira empurrão; briga em dois grupos de até 10, você num deles; atadura para o sangramento e curandeira paga para osso, ferida grave e infecção; peso tem limite duro: além da capacidade não dá para pegar mais nada (o que vem de casa entra sempre).
 - **Decidido por Claude (pode mudar):**
   - Itens em `data/items/*.tres` (`ItemData`); o que o jogador carrega fica no `Inventory` (entradas com desgaste e quantidade) dentro do `GameState`. Preços em cobres, base do conserto (35% do valor pelo desgaste todo).
   - Save versão 2: `items` (só nomes) virou `inventory`; saves antigos são convertidos (mesmos pertences, mais a espada de treino e 3 ataduras). Feridas e cicatrizes também vão para o save.

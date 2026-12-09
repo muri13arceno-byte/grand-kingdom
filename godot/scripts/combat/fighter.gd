@@ -62,8 +62,7 @@ var armor_by_part: Dictionary = {}
 ## Estado da arma (0 = quebrada: bate pela metade).
 var weapon_condition: float = 1.0
 var wounds: Wounds = Wounds.new()
-## Peso carregado: multiplica o fôlego gasto e a recuperação.
-var cost_mult: float = 1.0
+## Armadura vestida: multiplica a recuperação do fôlego.
 var regen_mult: float = 1.0
 ## Vida volta devagar sozinha depois de um tempo sem apanhar (até o limite das feridas).
 var regen_health: bool = false
@@ -248,8 +247,8 @@ func receive_attack(attacker: Fighter, dir: int, hold: float = 0.0) -> CombatRul
 	var w: WeaponData = attacker.weapon
 	var cost: float = CombatRules.COST_BLOCK * w.weight_factor() * (shield.block_cost_mult if has_shield() else 1.0)
 	var my_block: int = block_dir if state == State.BLOCK else -1
-	var result: CombatRules.Result = CombatRules.resolve(dir, my_block, block_age, stamina, cost * cost_mult,
-			esgrima, has_shield())
+	var result: CombatRules.Result = CombatRules.resolve(dir, my_block, block_age, stamina, cost, esgrima,
+			has_shield())
 	var amount: int = 0
 	var type: CombatRules.DmgType = w.type_for(dir)
 	var push: Vector3 = _push_from(attacker)
@@ -455,7 +454,7 @@ func _take(amount: float, stagger: float) -> void:
 
 
 func _spend(amount: float) -> void:
-	stamina = maxf(stamina - amount * cost_mult, 0.0)
+	stamina = maxf(stamina - amount, 0.0)
 	_since_spend = 0.0
 	stamina_changed.emit(stamina, max_stamina)
 

@@ -191,8 +191,6 @@ func _process(delta: float) -> void:
 		status.append("Perna quebrada")
 	if f.wounds.arm_mult() < 1.0:
 		status.append("Braço quebrado")
-	if player.load_ratio() > 1.0:
-		status.append("Carga pesada")
 	_status.text = "  ·  ".join(status)
 	_status.add_theme_color_override(&"font_color", Color("#FF8A7E") if f.wounds.bleed_rate() > 0.0 else Color(1, 0.98, 0.92))
 	_bars.visible = player.in_stance() or f.health < f.max_health or f.stamina < f.max_stamina - 0.5 or not status.is_empty()

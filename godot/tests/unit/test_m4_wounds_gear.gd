@@ -102,12 +102,18 @@ func test_stack_equip_and_weight() -> void:
 	check(inv.equipped_item(&"corpo") == null, "largar desequipa")
 
 
-func test_overload_slows_and_tires() -> void:
+func test_cannot_carry_past_the_limit() -> void:
 	check_eq(Inventory.capacity(5), 40.0, "força 5 carrega 40 kg:")
-	check_eq(Inventory.speed_mult(0.9), 1.0, "dentro do limite, velocidade normal:")
-	check(Inventory.speed_mult(1.5) < 1.0, "peso demais deixa lento (escolha 4A)")
-	check(not Inventory.can_sprint(1.2), "peso demais não corre")
-	check(Inventory.stamina_cost_mult(1.5) > 1.0, "peso demais cansa mais")
+	var inv: Inventory = Inventory.new()
+	inv.capacity_kg = 10.0
+	check(inv.add(&"escudo_redondo") > 0, "4,5 kg cabem")
+	check(inv.add(&"escudo_redondo") > 0, "9 kg cabem")
+	check_eq(inv.add(&"escudo_redondo"), -1, "passaria do limite: não pega (escolha 4B):")
+	check_eq(inv.count(&"escudo_redondo"), 2, "ficou com dois:")
+	check(inv.add(&"ataduras", 5) > 0, "ataduras leves ainda cabem")
+	inv.fill_start(["Faca de cortar pão"])
+	check(inv.count(&"espada_treino") == 1, "os pertences de casa entram sempre")
+	check_eq(inv.capacity_kg, 10.0, "e o limite volta:")
 	check(Inventory.regen_mult(12.0) < 1.0, "armadura pesada recupera o fôlego mais devagar")
 
 
@@ -355,10 +361,10 @@ func test_player_wears_gear_and_feels_the_weight() -> void:
 	check((player.fighter.armor_for(&"cabeca") as Dictionary).is_empty(), "elmo quebrado não protege")
 	inv.unequip(&"arma")
 	check_eq(player.fighter.weapon.id, &"punhos", "sem arma, luta no punho:")
+	check_eq(inv.capacity_kg, Inventory.capacity(player.fighter.forca), "limite pela Força:")
 	for i: int in 30:
 		inv.add(&"escudo_redondo")
-	check(player.load_ratio() > 1.0, "carga pesada")
-	check(player.fighter.cost_mult > 1.0, "cansa mais")
+	check(inv.total_weight() <= inv.capacity_kg, "não passa do limite")
 	check(inv.count(&"ataduras") == 3 and not player.use_bandage(), "atadura sem sangramento não é gasta")
 	GameState.wounds.add(Wounds.make(T.CUT, 30, &"braco", 100.0))
 	check(player.use_bandage(), "B enfaixa")
