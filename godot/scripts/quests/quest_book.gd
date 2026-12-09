@@ -65,6 +65,7 @@ static func stage_text(id: String, stage: String) -> String:
 static func on_duel(result: String) -> void:
 	if result == "fugiu":
 		GameState.add_merit(-2)
+		Factions.change(&"companhia", -2)
 		return
 	if not GameState.get_flag(&"duelo_aguentou", false):
 		GameState.set_flag(&"duelo_aguentou", true)
@@ -72,12 +73,14 @@ static func on_duel(result: String) -> void:
 	if result == "venceu" and not GameState.get_flag(&"duelo_venceu", false):
 		GameState.set_flag(&"duelo_venceu", true)
 		GameState.add_merit(2)
+		Factions.change(&"companhia", 4)
 	update_lessons()
 
 
 static func on_brawl(result: String) -> void:
 	if result == "fugiu":
 		GameState.add_merit(-2)
+		Factions.change(&"companhia", -4)
 		return
 	if not GameState.get_flag(&"briga_aguentou", false):
 		GameState.set_flag(&"briga_aguentou", true)
@@ -85,6 +88,7 @@ static func on_brawl(result: String) -> void:
 	if result == "venceu" and not GameState.get_flag(&"briga_venceu", false):
 		GameState.set_flag(&"briga_venceu", true)
 		GameState.add_merit(1)
+		Factions.change(&"companhia", 5)
 	update_lessons()
 
 

@@ -3,7 +3,8 @@ extends TestCase
 ## variações pela ficha), missões, diário, mérito e patente, memória dos NPCs.
 
 const KNOWN_HEADS: Array[String] = ["quest", "flag", "mem", "rel", "skill", "temp", "faith", "class",
-	"kingdom", "reason", "sex", "secret", "craft", "merit", "rank", "coins"]
+	"kingdom", "reason", "sex", "secret", "craft", "merit", "rank", "coins",
+	"rep", "season", "weather", "aberto", "noite"]
 
 
 func before_each() -> void:

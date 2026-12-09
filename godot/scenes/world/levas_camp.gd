@@ -174,6 +174,13 @@ static func _sheet(sex: StringName, age: int, height: float, build: StringName, 
 
 # ---------------------------------------------------------------- gente
 
+## Põe mais alguém para conversar (M6: a vivandeira e o guarda, feitos fora daqui).
+func add_talker(id: String, display: String, node: Node3D) -> void:
+	talkers[id] = {"node": node, "name": display}
+	if node is PlayerModel and not _models.has(node):
+		_models.append(node as PlayerModel)
+
+
 func _talker_model(id: String, display: String, sheet: CharacterSheet, spot: Vector3, yaw: float) -> void:
 	var m: PlayerModel = PlayerModel.new()
 	m.name = display.replace(" ", "")
@@ -223,11 +230,20 @@ func nearest_talker() -> String:
 	return best
 
 
+## Outras coisas para fazer com E no acampamento (M6: furtar, dormir), sem
+## brigar com o aviso de conversa: quem fala tem a vez.
+## extra_prompt() -> String ("" = nada); extra_interact() -> bool (true = usou o E).
+var extra_prompt: Callable = Callable()
+var extra_interact: Callable = Callable()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed(&"interact"):
 		return
 	var id: String = nearest_talker()
 	if id.is_empty():
+		if phase == Phase.IDLE and extra_interact.is_valid() and extra_interact.call():
+			get_viewport().set_input_as_handled()
 		return
 	talk_requested.emit(id)
 	get_viewport().set_input_as_handled()
@@ -326,6 +342,7 @@ func _apply_result(id: String, result: String) -> String:
 					if not gs.call(&"get_flag", &"pell_vencidos", false):
 						gs.call(&"add_merit", 1)
 						gs.call(&"change_relation", &"wim", 2)
+						Factions.change(&"companhia", 6)
 					gs.call(&"remember", &"tibald", "bateu_nos_pell")
 					gs.call(&"set_flag", &"depois_vinganca_tibald", true)
 					gs.call(&"set_flag", &"pell_vencidos", true)
@@ -339,6 +356,7 @@ func _apply_result(id: String, result: String) -> String:
 							else "Você acorda na lama. Nem bolsa tinha para levarem."
 				_:
 					gs.call(&"remember", &"tibald", "apanhou")
+					Factions.change(&"companhia", -3)
 					return "Você corre. Atrás, o Tibald ri alto."
 		"ansel":
 			match result:
@@ -391,7 +409,11 @@ func _end_fight() -> void:
 
 func _update_prompt() -> void:
 	var id: String = nearest_talker()
-	_set_prompt("" if id.is_empty() else "[E] Falar com %s" % talkers[id]["name"])
+	if id.is_empty():
+		var extra: String = String(extra_prompt.call()) if extra_prompt.is_valid() and player != null else ""
+		_set_prompt(extra)
+		return
+	_set_prompt("[E] Falar com %s" % talkers[id]["name"])
 
 
 ## Depois de uma conversa o HUD limpou o aviso: manda de novo no próximo quadro.

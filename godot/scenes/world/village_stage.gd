@@ -22,6 +22,8 @@ func _ready() -> void:
 	_no_grass.append(Rect2(-28.5, 3.5, 17.0, 17.0))  # pátio de treino (training_yard.gd)
 	_no_grass.append(Rect2(-26.5, 23.5, 13.0, 6.5))  # barracão (levas_camp.gd)
 	_no_grass.append(Rect2(-7.2, 14.4, 4.4, 3.8))  # mesa do frei (levas_camp.gd)
+	_no_grass.append(Rect2(7.0, 17.5, 9.0, 8.0))  # banca da Gunilde (camp_life.gd)
+	_no_grass.append(Rect2(-13.0, 27.0, 4.0, 4.0))  # fogueira (camp_life.gd)
 	_build_grass()
 	_build_trees()
 	_build_hills()
@@ -395,6 +397,37 @@ func _fence(parent: Node3D, a: Vector3, b: Vector3) -> void:
 
 # ---------------------------------------------------------------- árvores e colinas
 
+## Copas das árvores, para a cor mudar com a estação (M6).
+var leaf_meshes: Array[MeshInstance3D] = []
+const AUTUMN_LEAVES: Array[Color] = [Color("#E0892F"), Color("#D9A13B"), Color("#B8452E"), Color("#E3C04A")]
+const WINTER_LEAF: Color = Color("#7E7466")
+
+
+func _leaf(mi: MeshInstance3D, turn: float) -> void:
+	mi.set_meta(&"leaf_base", (mi.material_override as ShaderMaterial).get_shader_parameter(&"albedo"))
+	mi.set_meta(&"leaf_turn", turn)
+	leaf_meshes.append(mi)
+
+
+## Copas pela estação. t (0..1) = quanto da estação já passou: no começo do
+## outono só algumas árvores amarelam; no fim, quase todas.
+func apply_season(season: StringName, t: float) -> void:
+	for mi: MeshInstance3D in leaf_meshes:
+		var base: Color = mi.get_meta(&"leaf_base")
+		var turn: float = mi.get_meta(&"leaf_turn")
+		var c: Color = base
+		match season:
+			&"primavera":
+				c = base.lightened(0.1)
+			&"verao":
+				c = base.darkened(0.06)
+			&"outono":
+				if turn < 0.25 + t * 0.7:
+					c = AUTUMN_LEAVES[int(turn * 97.0) % AUTUMN_LEAVES.size()].lerp(base, 0.12)
+			&"inverno":
+				c = WINTER_LEAF.lerp(base, turn * 0.2)
+		mi.material_override = Toon.material(c)
+
 func _build_trees() -> void:
 	var g: Node3D = _group("Trees")
 	var placed: int = 0
@@ -412,17 +445,20 @@ func _build_trees() -> void:
 			continue  # pátio de treino (training_yard.gd)
 		if p.x > -30.0 and p.x < 0.0 and p.z > 4.0 and p.z < 34.0:
 			continue  # acampamento das levas (levas_camp.gd)
+		if p.x > 4.0 and p.x < 18.0 and p.z > 15.0 and p.z < 32.0:
+			continue  # banca da Gunilde e posto do guarda (camp_life.gd)
 		var s: float = _rng.randf_range(0.8, 1.3)
 		var leaf: Color = Palette.LEAF.lerp(Palette.GRASS_LIGHT, _rng.randf_range(0.0, 0.4))
 		var trunk: MeshInstance3D = _cylinder(g, 0.2 * s, 0.38 * s, 2.8 * s, p + Vector3(0, 1.4 * s, 0), Palette.WOOD, 10)
 		trunk.rotation.z = _rng.randf_range(-0.06, 0.06)
 		# Copa feita de várias bolas sobrepostas (forma de nuvem, mais viva).
-		_sphere(g, 1.7 * s, p + Vector3(0, 3.4 * s, 0), leaf.darkened(0.12))
+		var turn: float = _rng.randf()
+		_leaf(_sphere(g, 1.7 * s, p + Vector3(0, 3.4 * s, 0), leaf.darkened(0.12)), turn)
 		for k: int in 5:
 			var a: float = k * TAU / 5.0 + _rng.randf() * 0.5
 			var off: Vector3 = Vector3(cos(a) * 1.15, _rng.randf_range(0.0, 0.9), sin(a) * 1.15) * s
-			_sphere(g, _rng.randf_range(0.85, 1.15) * s, p + Vector3(0, 3.5 * s, 0) + off, leaf)
-		_sphere(g, 1.1 * s, p + Vector3(0.1, 4.7 * s, 0.1), leaf.lightened(0.08))
+			_leaf(_sphere(g, _rng.randf_range(0.85, 1.15) * s, p + Vector3(0, 3.5 * s, 0) + off, leaf), turn)
+		_leaf(_sphere(g, 1.1 * s, p + Vector3(0.1, 4.7 * s, 0.1), leaf.lightened(0.08)), turn)
 		_solid_cylinder(g, 0.4 * s, 3.0 * s, p + Vector3(0, 1.5 * s, 0))
 		placed += 1
 

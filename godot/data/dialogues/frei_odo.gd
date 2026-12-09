@@ -26,7 +26,7 @@ const DATA: Dictionary = {
 				{"text": "Dizer o nome e a aldeia. Sem enrolar.",
 					"alt": {"esquentado": "{nome}. Escreve logo, frei, antes que eu mude de ideia.",
 						"simpatico": "{nome} {sobrenome}, às ordens. Escreve bonito, frei, que é a primeira vez que meu nome vai pro papel."},
-					"effects": [["missao", "alistamento", "feita"], ["flag", "alistado", true], ["mem", "frei_odo", "honesto"], ["merito", "", 1]],
+					"effects": [["missao", "alistamento", "feita"], ["flag", "alistado", true], ["mem", "frei_odo", "honesto"], ["merito", "", 1], ["rep", "valdoria", 2]],
 					"next": "escrito"},
 				{"text": "\"Ouvi dizer que por cinco cobres o senhor escreve 'carregador'.\"",
 					"requires": ["coins>=5"],

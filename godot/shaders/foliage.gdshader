@@ -10,6 +10,9 @@ uniform float blade_height = 1.0;
 
 varying float v_h;
 
+global uniform vec4 season_tint;
+global uniform float snow_amount;
+
 #include "res://shaders/toon_light.gdshaderinc"
 
 void vertex() {
@@ -23,7 +26,8 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb * mix(1.0 - base_dark, 1.0, v_h);
+	ALBEDO = COLOR.rgb * season_tint.rgb * mix(1.0 - base_dark, 1.0, v_h);
+	ALBEDO = mix(ALBEDO, vec3(0.92, 0.94, 0.99), smoothstep(0.4, 0.9, v_h) * snow_amount * 0.85);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

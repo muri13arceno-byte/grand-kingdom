@@ -27,6 +27,8 @@ var _subtitle: Label
 var _prompt: Label
 var _flash: Label
 var _status: Label
+## Relógio (M6): dia, estação, hora e clima, no canto de cima.
+var _clock: Label
 var _sub_timer: float = 0.0
 var _flash_timer: float = 0.0
 
@@ -89,6 +91,17 @@ func _ready() -> void:
 	_prompt.offset_bottom = 130
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_prompt)
+
+	_clock = _label(18)
+	_clock.name = "Clock"
+	_clock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_clock.offset_left = -560
+	_clock.offset_right = -24
+	_clock.offset_top = 16
+	_clock.offset_bottom = 44
+	_clock.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	add_child(_clock)
 
 	_flash = _label(26)
 	_flash.set_anchors_preset(Control.PRESET_CENTER)
@@ -178,6 +191,7 @@ func _process(delta: float) -> void:
 	_subtitle.visible = _sub_timer > 0.0
 	_flash_timer -= delta
 	_flash.visible = _flash_timer > 0.0
+	_clock.text = clock_text()
 	if player == null:
 		return
 	var f: Fighter = player.fighter
@@ -203,6 +217,12 @@ func _process(delta: float) -> void:
 		_enemy_health.max_value = enemy.max_health
 		_enemy_health.value = enemy.health
 	queue_redraw()
+
+
+## "Dia 3 · Outono · 14h05 · Chuva"
+static func clock_text() -> String:
+	return "Dia %d · %s · %s · %s" % [GameState.day, Calendar.season_label(GameState.day),
+		Calendar.clock_text(GameState.minute), Weather.label(GameState.weather())]
 
 
 func _draw() -> void:

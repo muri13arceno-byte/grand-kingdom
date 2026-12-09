@@ -112,6 +112,10 @@ func refresh() -> void:
 			_button(row, "Equipar", inv.equip.bind(uid))
 		if item.kind == ItemData.Kind.BANDAGE:
 			_button(row, "Usar", func() -> void: player.use_bandage())
+		if item.kind == ItemData.Kind.FOOD:
+			_button(row, "Comer" if item.price_category() != &"bebida" else "Beber", player.eat.bind(uid))
+		if item.kind == ItemData.Kind.FOOD:
+			_button(row, "Largar", inv.remove.bind(uid, int(e["n"])))
 		if item.kind == ItemData.Kind.MISC or (item.slot() != &"" and not inv.is_equipped(uid)):
 			_button(row, "Largar", inv.remove.bind(uid, int(e["n"])))
 	var ratio: float = inv.load_ratio(player.fighter.forca)

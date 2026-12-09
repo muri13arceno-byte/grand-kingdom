@@ -76,11 +76,22 @@ func refresh() -> void:
 		for q: Dictionary in closed:
 			_quest_block(q)
 	_clear(_side)
+	_side.add_child(UiTheme.small_label("%s · %s · %s" % [Calendar.date_text(GameState.day, GameState.year),
+		Calendar.clock_text(GameState.minute), Weather.label(GameState.weather())], 16, UiTheme.ACCENT))
 	_side.add_child(UiTheme.title_label("Patente", 22))
 	var soldo: int = Ranks.soldo(GameState.rank)
 	_side.add_child(UiTheme.small_label("%s · soldo de %s por dia (quando pagam)" % [Ranks.label(GameState.rank),
 		CharacterOptions.money_text(soldo)], 18, UiTheme.INK))
 	_side.add_child(UiTheme.small_label(Ranks.opinion(GameState.merit, GameState.rank), 17))
+	if GameState.soldo_owed > 0:
+		_side.add_child(UiTheme.small_label("A Coroa te deve %s de soldo atrasado." % CharacterOptions.money_text(GameState.soldo_owed), 16, UiTheme.DANGER))
+	_side.add_child(HSeparator.new())
+	_side.add_child(UiTheme.title_label("Facções", 22))
+	for f: StringName in Factions.LIST:
+		var l: Label = UiTheme.small_label("%s — %s" % [Factions.name_of(f), Factions.opinion(f)], 18, UiTheme.INK)
+		l.tooltip_text = String(Factions.INFO[f]["desc"])
+		l.mouse_filter = Control.MOUSE_FILTER_PASS
+		_side.add_child(l)
 	_side.add_child(HSeparator.new())
 	_side.add_child(UiTheme.title_label("Quem lembra de você", 22))
 	var any: bool = false
