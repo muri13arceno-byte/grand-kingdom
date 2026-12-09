@@ -28,7 +28,7 @@ const DATA: Dictionary = {
 					"effects": [["flag", "wim_conheceu", true], ["missao", "taxa_de_cama", "etapa:wim"], ["rel", "wim", 2], ["mem", "wim", "prometeu"]],
 					"reply": "Sério? Ninguém... ninguém nunca... Cuidado com os Pell. O Hob bate com o porrete de lado."},
 				{"text": "Dar dois cobres seus a ele.", "requires": ["coins>=2"],
-					"effects": [["flag", "wim_conheceu", true], ["moedas", "", -2], ["rel", "wim", 3], ["mem", "wim", "ajudou"], ["missao", "taxa_de_cama", "comeca"]],
+					"effects": [["flag", "wim_conheceu", true], ["flag", "wim_reembolsado", true], ["moedas", "", -2], ["rel", "wim", 3], ["mem", "wim", "ajudou"], ["missao", "taxa_de_cama", "comeca"]],
 					"reply": "Eu... eu devolvo. Quando pagarem. Juro pela rede do meu pai."},
 				{"text": "\"Todo mundo paga. Aprende.\"", "effects": [["flag", "wim_conheceu", true], ["rel", "wim", -2], ["mem", "wim", "desprezou"], ["missao", "taxa_de_cama", "comeca"]],
 					"reply": "...É. Acho que sim."},
