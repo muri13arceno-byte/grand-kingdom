@@ -12,6 +12,10 @@ const AUTOSAVE_SECONDS: float = 300.0
 
 var _hud: CombatHud
 var _inventory: InventoryScreen
+var _camp: LevasCamp
+var _dialogue: DialogueBox
+var _journal: JournalScreen
+var _icons_toggle: CheckButton
 ## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
 const FAINT_TIME: float = 3.5
 
@@ -26,7 +30,10 @@ var _notice_timer: Timer
 func _ready() -> void:
 	# O menu de pausa precisa ouvir o Esc com o jogo pausado; o mundo e o jogador param.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for child: Node in [_player, $VillageStage, _yard]:
+	_camp = LevasCamp.new()
+	_camp.name = "LevasCamp"
+	add_child(_camp)
+	for child: Node in [_player, $VillageStage, _yard, _camp]:
 		child.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if GameState.sheet == null:
 		GameState.start_new_game(CharacterOptions.murilo())
@@ -64,20 +71,31 @@ func _ready() -> void:
 ## O inventário abre e fecha aqui, antes da navegação da interface: com ele
 ## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"inventory") and not _pause.visible:
+	if _pause.visible or _dialogue.visible:
+		return
+	if event.is_action_pressed(&"inventory") and not _journal.visible:
 		set_inventory_open(not _inventory.visible)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"journal") and not _inventory.visible:
+		set_journal_open(not _journal.visible)
 		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _dialogue.visible:
+		# A conversa só fecha por uma das 4 falas (uma delas é sempre ir embora).
+		return
 	if event.is_action_pressed(&"pause") and _inventory.visible:
 		set_inventory_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _journal.visible:
+		set_journal_open(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause"):
 		set_menu_open(not _pause.visible)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
-			and not _inventory.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			and not _inventory.visible and not _journal.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
@@ -109,10 +127,56 @@ func set_inventory_open(open: bool) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Diário (J): missões, patente e quem lembra de você. Pausa o jogo.
+func set_journal_open(open: bool) -> void:
+	_journal.visible = open
+	$UI/Help.visible = not open
+	GameState.set_paused(open)
+	if open:
+		_journal.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(_journal.find_child("Close", true, false) as Button).grab_focus()
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Conversa com alguém do acampamento (E perto). O mundo para enquanto ela
+## está aberta (escolha 2A). false = a pessoa não tem nada a dizer.
+func open_dialogue(id: String) -> bool:
+	if _dialogue.visible or _pause.visible or _inventory.visible or _journal.visible or _yard.is_dueling():
+		return false
+	var data: DialogueData = DialogueLibrary.get_dialogue(id)
+	if data == null:
+		return false
+	_camp.face_player(id)
+	if not _dialogue.open(data):
+		return false
+	_hud.set_prompt("")
+	$UI/Help.visible = false
+	GameState.set_paused(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	return true
+
+
+func _on_dialogue_finished(speaker: String, reply: String, notices: PackedStringArray, fight: String) -> void:
+	$UI/Help.visible = true
+	_camp.invalidate_prompt()
+	GameState.set_paused(false)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if not reply.is_empty():
+		_hud.show_line(speaker, reply, clampf(reply.length() * 0.06, 3.0, 7.0))
+	if not notices.is_empty():
+		_hud.show_flash(" · ".join(notices), Color("#F6D04D"))
+	QuestBook.update_lessons()
+	if not fight.is_empty():
+		_camp.start_fight(fight)
+
+
 ## Caiu fora de uma luta do pátio (sangrou até desmaiar): acorda ferido,
 ## enfaixado por alguém, e sem a bolsa (GDD, decisão 16).
 func _on_player_downed() -> void:
-	if _yard.is_dueling():
+	if _yard.is_dueling() or _camp.is_busy():
 		return
 	_hud.show_line("", "Tudo escurece.", FAINT_TIME)
 	get_tree().create_timer(FAINT_TIME, false).timeout.connect(wake_up)
@@ -200,6 +264,27 @@ func _build_combat() -> void:
 	$UI.add_child(_inventory)
 	_inventory.setup(_player)
 	_inventory.close_requested.connect(set_inventory_open.bind(false))
+	# M5: acampamento, conversas, diário e as regras das primeiras lições.
+	_camp.setup(_player)
+	_camp.line.connect(_hud.show_line)
+	_camp.prompt_changed.connect(_hud.set_prompt)
+	_camp.talk_requested.connect(func(id: String) -> void: open_dialogue(id))
+	_camp.fight_started.connect(func(title: String, foes: Array[Fighter]) -> void:
+		_hud.set_brawl(foes, title)
+		# Briga no acampamento: o pátio não aceita duelo até ela acabar.
+		_yard.blocked = not foes.is_empty())
+	_camp.fight_count.connect(_hud.set_foes_standing)
+	_yard.duel_finished.connect(QuestBook.on_duel)
+	_yard.brawl_finished.connect(QuestBook.on_brawl)
+	EventBus.flag_changed.connect(func(flag: StringName, _v: Variant) -> void:
+		if flag == &"kit_levas":
+			QuestBook.update_lessons())
+	_dialogue = DialogueBox.new()
+	$UI.add_child(_dialogue)
+	_dialogue.finished.connect(_on_dialogue_finished)
+	_journal = JournalScreen.new()
+	$UI.add_child(_journal)
+	_journal.close_requested.connect(set_journal_open.bind(false))
 	EventBus.skill_raised.connect(func(skill: StringName, level: int) -> void:
 		_hud.show_line("", "%s subiu para %d." % [String(skill).capitalize(), level], 2.5))
 
@@ -212,8 +297,8 @@ func _build_pause_menu() -> void:
 	_pause.set_anchors_preset(Control.PRESET_CENTER)
 	_pause.offset_left = -280
 	_pause.offset_right = 280
-	_pause.offset_top = -260
-	_pause.offset_bottom = 260
+	_pause.offset_top = -290
+	_pause.offset_bottom = 290
 	_pause.visible = false
 	$UI.add_child(_pause)
 	var v: VBoxContainer = VBoxContainer.new()
@@ -230,6 +315,11 @@ func _build_pause_menu() -> void:
 	cont.text = "Continuar"
 	cont.pressed.connect(set_menu_open.bind(false))
 	v.add_child(cont)
+	_icons_toggle = CheckButton.new()
+	_icons_toggle.text = "Ícones de impacto nas falas"
+	_icons_toggle.button_pressed = GameSettings.dialogue_icons()
+	_icons_toggle.toggled.connect(GameSettings.set_dialogue_icons)
+	v.add_child(_icons_toggle)
 	v.add_child(UiTheme.title_label("Salvar", 20))
 	for slot: String in SaveSystem.SLOTS:
 		var b: Button = Button.new()

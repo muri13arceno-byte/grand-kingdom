@@ -120,17 +120,22 @@ func set_enemy(f: Fighter) -> void:
 
 
 ## Briga: mostra quantos estão de pé (sem barra de adversário).
-func set_brawl(list: Array[Fighter]) -> void:
+func set_brawl(list: Array[Fighter], title: String = "Briga das levas") -> void:
 	foes = list
 	enemy = null
 	_enemy_box.visible = not list.is_empty()
-	_enemy_name.text = "Briga das levas" if not list.is_empty() else ""
+	_enemy_name.text = title if not list.is_empty() else ""
 	_enemy_health.visible = list.is_empty()
 	_score.text = ""
 
 
 func set_brawl_count(mine: int, theirs: int) -> void:
 	_score.text = "De pé: seu grupo (azul) %d × %d vermelho" % [mine, theirs]
+
+
+## Briga do acampamento: quantos ainda estão de pé do outro lado.
+func set_foes_standing(standing: int, total: int) -> void:
+	_score.text = "De pé: %d de %d" % [standing, total]
 
 
 func set_score(mine: int, theirs: int) -> void:

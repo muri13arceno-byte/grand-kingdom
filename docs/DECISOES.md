@@ -85,3 +85,16 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Briga: 19 recrutas com fichas sorteadas (semente fixa) entram no pátio um por quadro; assistem ao duelo encostados na cerca. No máximo 2 golpeando o mesmo alvo ao mesmo tempo. Tempo máximo 150 s (empate). Prêmio 3 cobres.
   - Sem arma: punhos (impacto fraco). Escudo, elmo e gambeson feitos por código; com elmo o cabelo fica escondido.
   - Teclas novas: I/Tab inventário, B atadura, R briga das levas.
+
+## 2026-12-09 — M5 A Companhia do Vau
+- **Escolhas (perguntadas ao usuário; feitas com a recomendada até ele responder):** 1B mérito sem número (o diário mostra uma frase do sargento); 2A o mundo para durante a conversa; 3A recusar a taxa de cama vira briga de verdade com os irmãos Pell; 4A nesta etapa só dá para subir até Soldado de Linha.
+- **Decidido por Claude (pode mudar):**
+  - Conversas escritas como dicionários em `godot/data/dialogues/*.gd` e montadas em Resources (`DialogueData`, `DialogueNode`, `DialogueChoice`); cada fala tem lista de efeitos `{tipo, alvo, valor}`. Os ícones saem só desses efeitos (`DialogueEffects.icons`).
+  - Condições em texto curto (`quest:alistamento=ativa`, `mem:wim:prometeu`, `merit>=6`, `temp:esquentado`, `skill:fala>=30`...), que também geram o motivo do cadeado.
+  - Variação de texto pela ficha na ordem: temperamento, fé, classe, reino, motivo, segredo, sexo. Marcas `{nome}`, `{sobrenome}`, `{masc|fem}`.
+  - Teste de habilidade: 50% quando a habilidade iguala a dificuldade, ±2,5% por ponto (mínimo 10%, máximo 95%). Fala sobe pelo uso, mais quando falha.
+  - Mérito: alistar sem enrolar +1, aceitar as ordens +1, aguentar o duelo +1 (ganhar +2), aguentar a briga +1 (ganhar +1), relatório honesto +1, resolver a taxa +1 ou +2, contar ao Sir Edric das listas +2; fugir −2, mentir ao sargento sobre o suborno −3. Promoção com 6. Só a primeira vez de cada coisa conta.
+  - Save: campos novos opcionais (`rank`, `merit`, `npc_memory`, `relations`; missões ganham `kind`, `state`, `stage` e `log`). Saves antigos abrem e ganham a missão de alistamento. Sem mudar a versão do save.
+  - Configuração dos ícones fica em `user://settings.cfg`, fora do save.
+  - Personagens novos feitos com a mesma ficha do jogador (`CharacterSheet`), com roupas novas só de NPC (hábito do frei, túnica da tropa, cavaleiro). Arma nova: porrete de carvalho (impacto).
+  - Teclas novas: 1 a 4 (falas), J (diário).

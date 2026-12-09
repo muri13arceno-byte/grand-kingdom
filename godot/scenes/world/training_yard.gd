@@ -65,6 +65,8 @@ var team_blue: Array[NpcFighter] = []
 var team_red: Array[NpcFighter] = []
 ## Quantos recrutas o pátio tem (briga de 20 = você + 19). Os testes podem diminuir antes do _ready.
 var recruit_count: int = TEAM_SIZE * 2 - 1
+## Outra luta acontecendo no acampamento: o pátio não aceita desafio nem briga.
+var blocked: bool = false
 
 var _timer: float = 0.0
 var _prompt: String = ""
@@ -162,7 +164,7 @@ func _watch_spot(i: int) -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if phase != Phase.IDLE or player == null or player.fighter.is_down():
+	if blocked or phase != Phase.IDLE or player == null or player.fighter.is_down():
 		return
 	if event.is_action_pressed(&"interact"):
 		if can_challenge():
@@ -181,7 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Perto do Dagan, sem luta e de pé.
 func can_challenge() -> bool:
-	if player == null or phase != Phase.IDLE or player.fighter.is_down():
+	if blocked or player == null or phase != Phase.IDLE or player.fighter.is_down():
 		return false
 	return player.global_position.distance_to(dagan.global_position) <= TALK_DISTANCE
 
@@ -534,7 +536,9 @@ func _finish(result: String) -> void:
 
 func _update_prompt() -> void:
 	var text: String = ""
-	if can_challenge():
+	if blocked:
+		pass
+	elif can_challenge():
 		text = "[E] Duelo de treino com o Mestre Dagan"
 		if can_brawl():
 			text += "    [R] Briga das levas (10 contra 10)"

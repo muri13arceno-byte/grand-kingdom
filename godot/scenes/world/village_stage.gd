@@ -20,6 +20,8 @@ func _ready() -> void:
 	_build_village()
 	_build_field()
 	_no_grass.append(Rect2(-28.5, 3.5, 17.0, 17.0))  # pátio de treino (training_yard.gd)
+	_no_grass.append(Rect2(-26.5, 23.5, 13.0, 6.5))  # barracão (levas_camp.gd)
+	_no_grass.append(Rect2(-7.2, 14.4, 4.4, 3.8))  # mesa do frei (levas_camp.gd)
 	_build_grass()
 	_build_trees()
 	_build_hills()
@@ -408,6 +410,8 @@ func _build_trees() -> void:
 			continue  # casas
 		if p.x > -32.0 and p.x < -8.0 and p.z > 0.0 and p.z < 24.0:
 			continue  # pátio de treino (training_yard.gd)
+		if p.x > -30.0 and p.x < 0.0 and p.z > 4.0 and p.z < 34.0:
+			continue  # acampamento das levas (levas_camp.gd)
 		var s: float = _rng.randf_range(0.8, 1.3)
 		var leaf: Color = Palette.LEAF.lerp(Palette.GRASS_LIGHT, _rng.randf_range(0.0, 0.4))
 		var trunk: MeshInstance3D = _cylinder(g, 0.2 * s, 0.38 * s, 2.8 * s, p + Vector3(0, 1.4 * s, 0), Palette.WOOD, 10)

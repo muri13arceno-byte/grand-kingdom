@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"porrete"
+display_name = "Porrete de carvalho"
+reach = 1.5
+weight = 1.6
+speed = 0.9
+swing_type = 2
+swing_damage = 19.0
+thrust_type = 2
+thrust_damage = 11.0
+blade_length = 0.7
+blade_color = Color(0.42, 0.29, 0.18, 1)
+grip_color = Color(0.29, 0.19, 0.12, 1)

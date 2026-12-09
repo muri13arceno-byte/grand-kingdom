@@ -30,6 +30,8 @@ Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pu
 
 Combate: **mexa o mouse** para escolher a direção (cima, baixo, esquerda, direita) · **clique esquerdo** ataca (segure para armar mais forte) · **clique direito** bloqueia o lado escolhido · **F** chuta. Controle: RB ataca, LB bloqueia, Y chuta, analógico direito escolhe a direção no duelo. O duelo de treino é com o Mestre Dagan, no pátio à esquerda da estrada (**E** perto dele).
 
+Conversas: **E** perto de alguém · **1 a 4** escolhem a fala (controle: A, B, X, Y) · **J** diário (missões, patente e quem lembra de você) · **I** inventário.
+
 ## Como rodar os testes
 
 No PowerShell, na raiz do repositório:

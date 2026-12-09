@@ -1,0 +1,102 @@
+extends RefCounted
+## Frei Odo, escrivão do recrutamento (docs/lore/enciclopedia.md): nervoso,
+## ganancioso, cita escrituras fora de hora. Por 5 cobres escreve o recruta como
+## "carregador"; vende listas de nomes ao Cabo Tibald.
+
+const DATA: Dictionary = {
+	"id": "frei_odo", "npc": "frei_odo", "speaker": "Frei Odo",
+	"entries": [
+		{"if": ["quest:alistamento=ativa"], "node": "fila"},
+		{"node": "depois"},
+	],
+	"memories": {
+		"honesto": "Lembra que você deu o nome sem enrolar.",
+		"subornou": "Lembra dos 5 cobres. E de que você sabe que ele aceita.",
+		"leu_lista": "Desconfia que você leu a lista por cima do ombro dele.",
+		"insolente": "Lembra que você riu da forca na cara dele.",
+		"rezou": "Lembra que você pediu uma reza.",
+		"dedurou": "Sabe que você falou dele para os superiores.",
+	},
+	"nodes": {
+		"fila": {
+			"text": "Nome, aldeia, ofício. Depressa, {filho|filha}, a fila vai até o Portão dos Bois e a Chama não espera ninguém.",
+			"alt": {"devoto": "A Chama te guarde, {filho|filha}. Nome, aldeia, ofício. E depressa: \"o lento colhe cinza\", diz o Livro.",
+				"nobre": "Sangue bom na fila das levas? A Chama tem humor. Nome, casa, e por que não veio a cavalo."},
+			"choices": [
+				{"text": "Dizer o nome e a aldeia. Sem enrolar.",
+					"alt": {"esquentado": "{nome}. Escreve logo, frei, antes que eu mude de ideia.",
+						"simpatico": "{nome} {sobrenome}, às ordens. Escreve bonito, frei, que é a primeira vez que meu nome vai pro papel."},
+					"effects": [["missao", "alistamento", "feita"], ["flag", "alistado", true], ["mem", "frei_odo", "honesto"], ["merito", "", 1]],
+					"next": "escrito"},
+				{"text": "\"Ouvi dizer que por cinco cobres o senhor escreve 'carregador'.\"",
+					"requires": ["coins>=5"],
+					"effects": [["moedas", "", -5], ["missao", "alistamento", "feita"], ["flag", "alistado", true], ["flag", "carregador", true],
+						["mem", "frei_odo", "subornou"], ["depois", "carregador", 0]],
+					"next": "carregador"},
+				{"text": "Dar o nome e ler a lista dele de cabeça para baixo enquanto ele escreve.",
+					"requires": ["flag:sabe_ler"], "why": "Só quem sabe ler",
+					"effects": [["missao", "alistamento", "feita"], ["flag", "alistado", true], ["flag", "viu_lista", true],
+						["mem", "frei_odo", "leu_lista"], ["depois", "lista_tibald", 0]],
+					"next": "lista"},
+				{"text": "Sair da fila. (Ainda não.)",
+					"reply": "Volta logo. Quem fica rondando o pátio sem nome no livro, o sargento chama de desertor."},
+			],
+		},
+		"escrito": {
+			"text": "Escrito. Lança de madeira verde, mingau duas vezes ao dia e dois cobres por dia, quando pagarem. Vai falar com o Sargento Gamell, o ruivo que grita. E não foge: a forca ali tem vaga.",
+			"choices": [
+				{"text": "\"Obrigado, frei.\"", "effects": [["rel", "frei_odo", 1]],
+					"reply": "Agradece à Chama. Eu só seguro a pena."},
+				{"text": "\"Reza por mim, frei.\"", "requires": ["!faith:descrente"],
+					"effects": [["fe", "", 1], ["rel", "frei_odo", 1], ["mem", "frei_odo", "rezou"]],
+					"reply": "Rezo. Por um cobre, rezo duas vezes."},
+				{"text": "\"Vaga na forca? O senhor guarda uma pra si também?\"",
+					"effects": [["rel", "frei_odo", -2], ["mem", "frei_odo", "insolente"]],
+					"reply": "Ri, ri. Os dois que penduraram semana passada também riam."},
+				{"text": "Não dizer nada e ir atrás do sargento."},
+			],
+		},
+		"carregador": {
+			"text": "...Carregador. Isso. Longe da primeira fila, perto do mingau. A Chama vê tudo, {filho|filha}, mas a Chama não fala com o sargento.",
+			"choices": [
+				{"text": "\"E o senhor também não.\"", "effects": [["rel", "frei_odo", 1]],
+					"reply": "Eu nem sei o seu nome. Viu? Já esqueci."},
+				{"text": "\"Quanto o senhor cobra pra apagar o nome de vez?\"",
+					"effects": [["mem", "frei_odo", "insolente"], ["rel", "frei_odo", -1]],
+					"reply": "Isso não tem preço. Tem corda."},
+				{"text": "\"Pensando bem... me escreve na primeira fila.\"",
+					"effects": [["flag", "carregador", false], ["flag", "depois_carregador", false], ["rel", "frei_odo", 1]],
+					"reply": "Os cobres ficam. Pela tinta. Primeira fila, então. A Chama te guarde, que eu não guardo."},
+				{"text": "Guardar a bolsa e sair."},
+			],
+		},
+		"lista": {
+			"text": "Escrito. Por que está olhando o papel? Não sabe ler. Ninguém na fila sabe ler.",
+			"choices": [
+				{"text": "\"Só olhando a tinta, frei.\"", "reply": "Pois olha o chão. Próximo!"},
+				{"text": "\"Por que tem nomes riscados com a marca do Cabo Tibald?\"",
+					"effects": [["rel", "frei_odo", -3], ["mem", "frei_odo", "leu_lista"], ["mem", "tibald", "sabe_da_lista"], ["depois", "tibald_sabe", 0]],
+					"reply": "Não sei do que fala. Some. SOME. ...Próximo!"},
+				{"text": "\"Escreve 'Wim' certo. W, i, m.\"", "requires": ["mem:wim:prometeu"], "why": "Você não conhece o Wim",
+					"effects": [["rel", "wim", 1]], "reply": "...Você sabe as letras. Interessante. Próximo."},
+				{"text": "Desviar os olhos e ir embora."},
+			],
+		},
+		"depois": {
+			"text": "Já está no livro. O que quer agora? Indulgência custa três cobres, bênção de arma custa um.",
+			"alt": {"descrente": "Já está no livro. E não me olha assim; a Chama não precisa que você acredite nela."},
+			"choices": [
+				{"text": "\"Benze minha arma, frei.\" (1 cobre)", "requires": ["coins>=1", "!faith:descrente"],
+					"effects": [["moedas", "", -1], ["fe", "", 1], ["rel", "frei_odo", 1]],
+					"reply": "Pronto. Agora ela corta em nome da Chama. Corta igual, mas em nome da Chama."},
+				{"text": "\"Quanto o Tibald te paga pelas listas?\"", "requires": ["flag:viu_lista"], "why": "Você não sabe de lista nenhuma",
+					"effects": [["rel", "frei_odo", -3], ["mem", "frei_odo", "leu_lista"], ["mem", "tibald", "sabe_da_lista"], ["depois", "tibald_sabe", 0]],
+					"reply": "Fala baixo! ...Você não viu nada. Você não sabe ler. Ninguém na fila sabe ler."},
+				{"text": "\"O senhor acredita mesmo em tudo isso?\"",
+					"effects": [["fe", "", -1], ["mem", "frei_odo", "insolente"]],
+					"reply": "Acredito que a paróquia de Santo Ivo custa quarenta pratas. O resto é fé."},
+				{"text": "\"Nada, frei.\""},
+			],
+		},
+	},
+}
