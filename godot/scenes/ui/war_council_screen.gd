@@ -44,9 +44,16 @@ func _ready() -> void:
 	v.add_child(_ride)
 	v.add_child(HSeparator.new())
 	v.add_child(UiTheme.title_label("Sua lança", 22))
+	# A lista da lança rola: com 16 recrutas os botões e o Fechar seguem na tela.
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.name = "BandScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(scroll)
 	_band = VBoxContainer.new()
 	_band.add_theme_constant_override(&"separation", 4)
-	v.add_child(_band)
+	_band.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_band)
 	var bottom: HBoxContainer = HBoxContainer.new()
 	bottom.add_theme_constant_override(&"separation", 16)
 	v.add_child(bottom)

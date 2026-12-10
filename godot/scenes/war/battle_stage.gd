@@ -15,6 +15,10 @@ const GATE_W: float = 4.6
 const GATE_H: float = 5.2
 ## Distância do pé da escada até a muralha.
 const LADDER_FOOT_OUT: float = 1.4
+## A escada tomba esse tanto (rad) até a muralha.
+const LADDER_LEAN: float = 0.2
+## Quem sobe fica um pouco à frente dos degraus, não dentro deles.
+const CLIMB_OUT: float = 0.3
 const LADDER_X: Array[float] = [-16.0, 16.0]
 const PLAZA: Vector3 = Vector3(0.0, 0.0, -26.0)
 const RAM_START: Vector3 = Vector3(0.0, 0.0, 58.0)
@@ -152,7 +156,7 @@ func _ladder(parent: Node3D, base: Vector3) -> Node3D:
 	var l: Node3D = Node3D.new()
 	l.name = "Escada"
 	l.position = base
-	l.rotation.x = -0.2
+	l.rotation.x = -LADDER_LEAN
 	l.visible = false
 	parent.add_child(l)
 	for x: float in [-0.3, 0.3]:
@@ -222,6 +226,16 @@ func show_ladder(i: int) -> void:
 ## O pé é onde a escada desenhada encosta no chão (ela tomba 0,2 rad até a muralha).
 static func ladder_foot(i: int) -> Vector3:
 	return Vector3(LADDER_X[i], 0.0, WALL_HALF + LADDER_FOOT_OUT)
+
+
+## Onde quem sobe passa pelos degraus: no pé e na altura do adarve, seguindo
+## a escada inclinada (um pouco à frente dela).
+static func climb_foot(i: int) -> Vector3:
+	return ladder_foot(i) + Vector3(0.0, 0.1, CLIMB_OUT)
+
+
+static func climb_rail_top(i: int) -> Vector3:
+	return ladder_foot(i) + Vector3(0.0, WALL_H, CLIMB_OUT - WALL_H * tan(LADDER_LEAN))
 
 
 static func ladder_top(i: int) -> Vector3:

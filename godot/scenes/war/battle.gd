@@ -126,6 +126,7 @@ func start(id: String, instant: bool = false) -> bool:
 	if state != State.IDLE or player == null or not BATTLES.has(id):
 		return false
 	battle_id = id
+	Campaign.active = id
 	mode = BATTLES[id]["mode"]
 	title = String(BATTLES[id]["title"])
 	_rng.seed = hash([GameState.world_seed, GameState.day, id])
@@ -142,6 +143,7 @@ func start(id: String, instant: bool = false) -> bool:
 	_mount_player()
 	player.in_fight = true
 	player.fighter.opponents = []
+	player.fighter.team = 0
 	_set_outline(true)
 	_plan_spawns()
 	state = State.DEPLOY
@@ -283,6 +285,7 @@ func _spawn_next() -> void:
 	if u is BattleRider:
 		(u as BattleRider).heading = s.facing
 	u.seed_ai(hash([battle_id, s.id, i]) & 0xFFFF)
+	u.fighter.team = s.side
 	u.fighter.downed.connect(_on_downed.bind(u))
 	soldiers.append(u)
 	if s.side == 1 and player != null:
@@ -852,9 +855,11 @@ func select_squad(index: int) -> String:
 	if index < 0 or index >= mine.size():
 		return "Ordens para todos os seus."
 	var s: Squad = mine[index]
+	# Mesmo recusado ele fica escolhido: _targets() o filtra e a ordem não vira
+	# "para todos" por engano.
+	selected.append(s)
 	if not player_commands(s):
 		return "Quem manda em %s é %s." % [s.label, s.officer]
-	selected.append(s)
 	return "Ordens para: %s." % s.label
 
 
@@ -1062,7 +1067,8 @@ func _tick_ladder_squad(s: Squad, delta: float) -> void:
 	for m: BattleSoldier in alive:
 		if not m.on_wall and m.climb < 0.0 and m.global_position.distance_to(foot) < 4.0:
 			_climb_timer[li] = 1.4
-			m.start_climb(foot + Vector3(0, 0.1, 0), ORIGIN + BattleStage.ladder_top(li))
+			m.start_climb(ORIGIN + BattleStage.climb_foot(li), ORIGIN + BattleStage.ladder_top(li),
+				ORIGIN + BattleStage.climb_rail_top(li))
 			break
 
 
@@ -1281,6 +1287,9 @@ func _mount_player() -> void:
 
 ## Desmonta tudo e devolve o contorno.
 func cleanup() -> void:
+	Campaign.active = ""  # apply_report vem logo depois, sem o relógio andar
+	if player != null:
+		player.fighter.team = -1
 	if _horse != null:
 		if player != null and player.mount == _horse:
 			player.dismount(false, true)

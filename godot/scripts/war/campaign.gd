@@ -21,6 +21,10 @@ const NEXT_INVASION_DAYS: Vector2i = Vector2i(5, 8)
 const SIEGE_AFTER_DAYS: int = 2
 ## Quanto tempo o exército espera por você depois de chamar (horas).
 const WINDOW_HOURS: Dictionary[String, float] = {INVASION: 18.0, SIEGE: 30.0}
+
+## A batalha que o jogador está lutando agora ("" = nenhuma). O relógio anda
+## durante a luta, e tick() não pode resolver essa "sem você" ao mesmo tempo.
+static var active: String = ""
 ## Chance de Valdória vencer sem você.
 const WIN_WITHOUT_YOU: Dictionary[String, float] = {INVASION: 0.55, SIEGE: 0.35}
 
@@ -91,6 +95,8 @@ static func tick() -> PackedStringArray:
 	ensure()
 	var called: Array = GameState.war.get("called", [])
 	for id: String in [INVASION, SIEGE]:
+		if id == active:
+			continue
 		var at: float = opens_at(id)
 		if at < 0.0:
 			continue

@@ -42,6 +42,7 @@ var dist_tier: int = 0
 var climb: float = -1.0
 var climb_from: Vector3 = Vector3.ZERO
 var climb_to: Vector3 = Vector3.ZERO
+var climb_mid: Vector3 = Vector3.ZERO
 var shooting: bool = false
 ## Lugar fixo (defensor da muralha).
 var post: Vector3 = Vector3.ZERO
@@ -340,18 +341,28 @@ func leave_field() -> void:
 		shape.disabled = true
 
 
-## Escada: sobe do pé até o alto da muralha.
-func start_climb(from: Vector3, to: Vector3) -> void:
+## Parte da subida gasta nos degraus; o resto é o passo do alto da escada
+## para o adarve.
+const CLIMB_RAIL_PART: float = 0.85
+
+
+## Escada: sobe pelos degraus do pé até `mid` (alto da escada) e passa para
+## `to` (o adarve). Sem `mid`, vai reto.
+func start_climb(from: Vector3, to: Vector3, mid: Vector3 = Vector3.INF) -> void:
 	climb = 0.0
 	climb_from = from
 	climb_to = to
+	climb_mid = mid if mid != Vector3.INF else from.lerp(to, CLIMB_RAIL_PART)
 	opponent = null
 	active = false
 
 
 func _tick_climb(delta: float) -> void:
 	climb = minf(climb + delta / WarRules.LADDER_CLIMB_TIME, 1.0)
-	global_position = climb_from.lerp(climb_to, climb)
+	if climb < CLIMB_RAIL_PART:
+		global_position = climb_from.lerp(climb_mid, climb / CLIMB_RAIL_PART)
+	else:
+		global_position = climb_mid.lerp(climb_to, (climb - CLIMB_RAIL_PART) / (1.0 - CLIMB_RAIL_PART))
 	_vel = Vector3(0, 0.6, 0)
 	if climb >= 1.0:
 		climb = -1.0

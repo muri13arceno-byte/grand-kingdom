@@ -567,6 +567,8 @@ func test_command_goes_by_rank_and_merit() -> void:
 	for i: int in 3:
 		check(not b.player_commands(b.mine[i]), "%s tem oficial acima de você" % b.mine[i].label)
 	check(b.select_squad(0).contains("Sargento Brunn"), "F1: quem manda é o sargento")
+	check_eq(b.give_order(4), "Ninguém para ouvir a ordem.", "F1 recusado: a ordem não vira para todos")
+	check(band.order != WarRules.Order.RECUAR, "a sua lança não recuou por engano")
 	b.select_squad(-1)
 	b.give_order(1)
 	check_eq(band.order, WarRules.Order.CARREGAR, "F5 vale para os seus")
@@ -608,3 +610,56 @@ func test_ride_after_rank_and_merit() -> void:
 	_open_war()
 	main.call(&"start_battle", "campo_sorvale", true)
 	check(not player.is_mounted(), "escolheu ir a pé")
+
+
+## Revisão do PR 11: o cavalo não atropela os seus, a batalha em curso não é
+## resolvida "sem você", e quem sobe a escada fica fora da pedra.
+func test_mounted_battle_guards() -> void:
+	GameState.rank = 3
+	Campaign.set_ride(true)
+	var main: Node = _main()
+	await _frames(2)
+	var b: Battle = main.get_node(^"Battle")
+	var player: Player = main.get_node("Player")
+	main.call(&"start_battle", "campo_sorvale", true)
+	check(player.is_mounted(), "a cavalo")
+	check_eq(Campaign.active, Campaign.INVASION, "a batalha em curso fica marcada")
+	# Um aliado e um inimigo bem na frente do cavalo, a galope.
+	var h: Horse = player.mount
+	h.speed = HorseRules.TRAMPLE_SPEED + 4.0
+	var ally: BattleSoldier = b.mine[0].alive()[0]
+	var foe: BattleSoldier = null
+	for u: BattleSoldier in b.soldiers:
+		if u.side == 1 and u.fighter != null and not u.fighter.is_down():
+			foe = u
+			break
+	check(ally.fighter.is_ally(player.fighter), "aliado é do mesmo lado")
+	check(not foe.fighter.is_ally(player.fighter), "Graumark não")
+	for u: BattleSoldier in [ally, foe]:
+		u.global_position = h.global_position + h.forward() * 1.0
+		u.fighter.health = u.fighter.max_health
+	var ally_hp: float = ally.fighter.health
+	var foe_hp: float = foe.fighter.health
+	player._trample(h)
+	check_eq(ally.fighter.health, ally_hp, "o cavalo não atropela os seus")
+	check(foe.fighter.health < foe_hp, "mas atropela Graumark")
+	# O relógio passa do fim da janela durante a luta: nada de "sem você".
+	var merit: int = GameState.merit
+	var heard: Array[String] = []
+	var catch: Callable = func(t: String) -> void: heard.append(t)
+	EventBus.world_notice.connect(catch)
+	GameState.advance_minutes(Campaign.WINDOW_HOURS[Campaign.INVASION] * 60.0 + 120.0)
+	EventBus.world_notice.disconnect(catch)
+	check(not heard.any(func(t: String) -> bool: return t.contains("sem você")), "não lutaram sem você")
+	check_eq(GameState.merit, merit, "sem perder mérito por uma batalha em que você está")
+	b.cleanup()
+	check_eq(Campaign.active, "", "fim da batalha libera")
+	check_eq(player.fighter.team, -1, "fora da batalha o jogador não tem lado")
+	# Escada: o caminho todo fica fora da muralha até chegar no alto.
+	for li: int in 2:
+		var low: Vector3 = BattleStage.climb_foot(li)
+		var high: Vector3 = BattleStage.climb_rail_top(li)
+		for k: int in 11:
+			var p: Vector3 = low.lerp(high, k / 10.0)
+			check(p.z > BattleStage.WALL_HALF, "escada %d, %d%%: fora da pedra (z=%.2f)" % [li, k * 10, p.z])
+		check(absf(high.y - BattleStage.WALL_H) < 0.2, "o alto da escada está no adarve")

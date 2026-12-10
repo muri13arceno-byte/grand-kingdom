@@ -90,6 +90,9 @@ const HEALTH_REGEN_DELAY: float = 6.0
 ## Dano do último golpe recebido (para quem bateu mostrar).
 var last_hit_amount: int = 0
 ## Quem deu o golpe que derrubou (null se caiu sangrando).
+## Lado na batalha (M9): -1 = nenhum. Quem tem o mesmo lado não se atropela
+## nem se acerta com a lança a cavalo.
+var team: int = -1
 var downed_by: Fighter = null
 var _incoming: Fighter = null
 
@@ -589,3 +592,8 @@ func _release_time() -> float:
 
 func _recover_time() -> float:
 	return CombatRules.RECOVER_TIME / _speed()
+
+
+## Mesmo lado de uma batalha (os dois com lado marcado e igual)?
+func is_ally(other: Fighter) -> bool:
+	return other != null and team >= 0 and team == other.team
