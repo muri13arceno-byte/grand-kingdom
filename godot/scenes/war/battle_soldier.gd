@@ -71,8 +71,10 @@ func _ready() -> void:
 	_make_blob()
 	if archer:
 		_make_bow()
-	fighter.hit_taken.connect(func(attacker: Fighter, _r: CombatRules.Result, _a: int, _t: CombatRules.DmgType) -> void:
-		if attacker != null:
+	# Quem feriu de verdade por último (golpe aparado não conta): se ele
+	# sangrar até cair, a baixa é de quem abriu a ferida.
+	fighter.hit_taken.connect(func(attacker: Fighter, _r: CombatRules.Result, amount: int, _t: CombatRules.DmgType) -> void:
+		if attacker != null and amount > 0:
 			last_attacker = attacker)
 	apply_tier(0)
 
