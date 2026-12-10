@@ -8,19 +8,17 @@ extends RefCounted
 ##   rep (facção, ±n) · mem (npc, chave) · rel (npc, ±n) · briga (encontro) ·
 ##   moedas (±cobres) · missao (id, "comeca"/"etapa:x"/"feita"/"falhou") ·
 ##   fe (±n) · crime (testemunha, ±n reputação) · depois (flag) ·
-##   marca (id) · merito (±n) · patente (+1) · flag (nome, valor; sem ícone)
+##   marca (id) · merito (±n) · patente (+1) · flag (nome, valor; sem ícone) ·
+##   abrir (tela que abre depois da conversa: "loja:<vendedor>"; sem ícone) ·
+##   item (id do item, quantidade; sem ícone: a moeda da mesma fala já mostra a troca)
 
 const TYPES: Array[String] = ["rep", "mem", "rel", "briga", "moedas", "missao", "fe", "crime",
-	"depois", "marca", "merito", "patente", "flag"]
+	"depois", "marca", "merito", "patente", "flag", "abrir", "item"]
 
 const NPC_NAMES: Dictionary[String, String] = {
 	"frei_odo": "Frei Odo", "gamell": "Sargento Gamell", "tibald": "Cabo Tibald",
 	"wim": "Wim", "ansel": "Ansel", "edric": "Sir Edric", "dagan": "Mestre Dagan",
-	"pell": "os irmãos Pell", "curandeira": "a curandeira",
-}
-const FACTIONS: Dictionary[String, Dictionary] = {
-	"valdoria": {"name": "Valdória", "color": Color("#2F5A9E")},
-	"clero": {"name": "o clero da Chama", "color": Color("#D9A13B")},
+	"pell": "os irmãos Pell", "curandeira": "a curandeira", "gunilde": "Gunilde", "orrin": "o Guarda Orrin",
 }
 
 
@@ -67,9 +65,8 @@ static func icon_for(e: Dictionary) -> Dictionary:
 	var dir: int = signi(n)
 	match t:
 		"rep":
-			var f: Dictionary = FACTIONS.get(target, {"name": target.capitalize(), "color": Color("#7A6A58")})
-			return {"kind": "brasao", "dir": dir, "size": arrows(n), "color": f["color"],
-				"tip": "Reputação com %s %s" % [f["name"], "sobe" if n > 0 else "desce"]}
+			return {"kind": "brasao", "dir": dir, "size": arrows(n), "color": Factions.color_of(StringName(target)),
+				"tip": "Reputação com %s %s" % [Factions.short_of(StringName(target)), "sobe" if n > 0 else "desce"]}
 		"mem":
 			return {"kind": "olho", "dir": 0, "size": 0, "tip": "%s vai lembrar disso" % npc_name(target)}
 		"rel":
@@ -116,7 +113,7 @@ static func apply(e: Dictionary) -> String:
 	var n: int = int(v) if v is int or v is float else 0
 	match t:
 		"rep":
-			GameState.reputation[StringName(target)] = clampi(int(GameState.reputation.get(StringName(target), 0)) + n, -100, 100)
+			Factions.change(StringName(target), n)
 		"mem":
 			GameState.remember(StringName(target), str(v))
 		"rel":
@@ -140,10 +137,10 @@ static func apply(e: Dictionary) -> String:
 					return "Diário atualizado: %s" % QuestBook.title(target)
 		"fe":
 			GameState.set_flag(&"fe", int(GameState.get_flag(&"fe", 0)) + n)
-			GameState.reputation[&"clero"] = clampi(int(GameState.reputation.get(&"clero", 0)) + n, -100, 100)
+			Factions.change(&"clero", n)
 		"crime":
 			GameState.remember(StringName(target), "crime")
-			GameState.reputation[&"valdoria"] = clampi(int(GameState.reputation.get(&"valdoria", 0)) - maxi(n, 1), -100, 100)
+			Factions.change(&"valdoria", -maxi(n, 1))
 		"depois":
 			GameState.set_flag(StringName("depois_%s" % target), true if n == 0 else v)
 		"marca":
@@ -154,5 +151,16 @@ static func apply(e: Dictionary) -> String:
 			if GameState.promote():
 				return "Promovido a %s." % Ranks.label(GameState.rank)
 		"flag":
-			GameState.set_flag(StringName(target), v)
+			# "hoje" grava o dia de agora (ex.: quando a taxa de cama foi paga).
+			GameState.set_flag(StringName(target), GameState.day if str(v) == "hoje" else v)
+		"item":
+			# "pao@gunilde": sai do estoque da vendedora.
+			var item: ItemData = ItemCatalog.get_item(StringName(target.get_slice("@", 0)))
+			if item != null and GameState.inventory.add(item.id, maxi(n, 1)) >= 0:
+				if target.contains("@"):
+					var who: StringName = StringName(target.get_slice("@", 1))
+					var st: Dictionary = Market.state(who)
+					if not st.is_empty():
+						st["stock"][String(item.id)] = maxi(Market.stock(who, item.id) - maxi(n, 1), 0)
+				return "Recebeu: %s" % item.display_name
 	return ""

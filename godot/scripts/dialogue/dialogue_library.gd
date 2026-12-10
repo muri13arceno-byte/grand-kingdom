@@ -9,12 +9,14 @@ const SOURCES: Array[Script] = [
 	preload("res://data/dialogues/wim.gd"),
 	preload("res://data/dialogues/ansel.gd"),
 	preload("res://data/dialogues/edric.gd"),
+	preload("res://data/dialogues/gunilde.gd"),
+	preload("res://data/dialogues/orrin.gd"),
 ]
 
 ## Lembranças de NPCs sem conversa própria (ou comuns a todos).
 const EXTRA_MEMORIES: Dictionary = {
 	"dagan": {"arrogante": "Ficou sabendo que você o chamou de caolho."},
-	"*": {"crime": "Viu você cometer um crime no pátio."},
+	"*": {"crime": "Viu você cometer um crime no acampamento."},
 }
 
 static var _all: Dictionary = {}

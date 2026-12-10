@@ -1,16 +1,19 @@
 # STATUS — onde parei
 
-**2026-12-09:** M5 — A Companhia do Vau **pronto na branch `claude/project-thread-xt9rj5`** (PR para revisão do CodeRabbit). **Primeira versão jogável** (M0 a M5).
-- **Conversas (E perto de alguém):** sempre 4 falas, teclas **1 a 4** (controle: A, B, X, Y) ou clique. O mundo para enquanto você escolhe (escolha 2A). Cada fala tem **ícones de impacto** desenhados a partir dos efeitos de verdade: brasão (reputação), olho (o NPC vai lembrar), rosto (relação), espadas (briga), moeda, pergaminho (missão), chama (fé), testemunha (crime), livro + habilidade (teste que pode falhar), ampulheta (consequência mais tarde), coroa quebrada (marca para os finais) e divisa (mérito/patente). Setas de 1 a 3 mostram o tamanho, sem número. Passar o mouse mostra o texto. Fala trancada fica apagada com cadeado e o motivo ("Só quem sabe ler", "Exige 5 cobres", "Só esquentados"). Menu de pausa: ligar/desligar os ícones (modo imersivo).
-- **Falas mudam com a ficha:** temperamento, fé, classe, reino, motivo e sexo trocam o texto do NPC e das suas falas.
-- **Gente nova no pátio:** Frei Odo (mesa sob o toldo azul), Sargento Gamell, Sir Edric com o estandarte, Cabo Tibald e os irmãos Pell no barracão, Wim, Ansel; a forca na beira da estrada.
-- **Missões:** *Alistamento* (dar o nome ao frei; dá para subornar e ser escrito como "carregador", e o sargento descobre), *Primeiras lições* (armeiro, duelo com o Dagan e briga das levas sem fugir, depois relatar ao sargento) e *Taxa de cama* (o Tibald cobra; pagar, recusar e brigar com os Pell de porrete, blefar com Fala, ou contar ao sargento com o Wim de testemunha). Perder para os Pell custa a bolsa inteira.
-- **Diário (J):** missões abertas e encerradas com o que aconteceu, as três tarefas das primeiras lições, patente e soldo, o que o sargento acha de você (frase, sem número: escolha 1B) e quem lembra do quê.
-- **Patentes (escolha 4A):** mérito sobe com o que os superiores veem (aguentar e ganhar o duelo e a briga, falas honestas, resolver a taxa) e desce com fuga e mentira. Com mérito suficiente e as lições feitas, Sir Edric promove a **Soldado de Linha** (soldo 3). O resto das patentes vem com a guerra.
-- **Memória dos NPCs:** cada um guarda o que você fez e disse e muda a conversa depois (o Tibald, punido, jura vingança; o Wim te procura agradecido).
-- Testes: `.\tools\run_tests.ps1` (105 passando; um deles falha se algum ponto de conversa não tiver exatamente 4 falas). Prints: `godot/tools/m5_shot.gd`; imagens em `docs/img/m5_*.png`.
+**2026-12-09:** M6 — Mundo vivo **pronto na branch `claude/project-thread-eathj2`** (PR para revisão do CodeRabbit).
+- **Tempo (escolha 1A):** 1 dia de jogo = 48 minutos reais. Relógio no canto de cima (dia, estação, hora, clima). Sol e lua andam, o céu fica laranja no nascer e no pôr do sol, a noite é escura e lanternas, tocha e fogueira acendem.
+- **Estações:** 12 dias cada, começando no Outono (copas amarelando aos poucos, grama dourada), depois Inverno (neve no chão, nos telhados e nas copas, dia curto), Primavera e Verão. O ano vira na primavera.
+- **Clima:** céu limpo, nublado, chuva, neblina e neve, puxados pela estação e mudando de 4 em 4 horas. Chuva deixa a estrada de lama; neblina e noite encurtam a vista de quem pode te ver roubando.
+- **Facções (escolha 2A):** Companhia do Vau, Coroa de Valdória, Povo de Aldermarch, Clero da Chama e Graumark. O diário mostra só palavras ("desconfiam de você", "te respeitam"). Brigas, fugas, denúncias, promoção e falas mudam a reputação; quem veio de Graumark começa mal com o povo.
+- **Economia:** banca da **Gunilde**, a vivandeira, do outro lado da estrada (pão, carne seca, cerveja, ataduras, capa de lã, escudo). Preço muda com o estoque (acabando encarece), a estação (comida cara no inverno), a reputação com o povo e Comércio. Ela só compra se tiver dinheiro na bolsa; o estoque volta aos poucos todo dia. Fecha de noite. Boatos de preço de Tornemor e Miranza nas conversas.
+- **Soldo:** pago toda manhã para quem está alistado, mas às vezes atrasa (vem junto depois). O Tibald cobra a taxa de cama toda semana de quem pagou; sem os dois cobres, sem cama.
+- **Comida (escolha 3A):** sem fome; comer e beber devolvem fôlego e um pouco de vida (inventário: Comer/Beber).
+- **Crime (escolha 4A):** furtar dos caixotes da Gunilde (E). Quem vê depende da distância, de para onde a pessoa olha, da luz, do clima, de agachar e da Furtividade; o aviso diz quem está vendo. Pego: multa (10 cobres + o dobro do item) ou chibatadas no pátio sem dinheiro; reputação cai e quem viu lembra. Ninguém viu: no dia seguinte ela dá falta. **Guarda Orrin** vigia girando a cabeça.
+- **Esperar (T) e dormir:** esperar 1 h, 4 h, até a noite ou até de manhã (não dá sangrando nem em luta; as feridas andam junto). Dormir na fogueira (ao relento: no frio ou na chuva, sem capa, acorda moído) ou no barracão (se tem cama).
+- Testes: `.\tools\run_tests.ps1` (127 passando). Prints: `godot/tools/m6_shot.gd`; imagens em `docs/img/m6_*.png`.
 
 **Antes:**
+- M5 — A Companhia do Vau concluído (PR #7 mergeado em 2026-12-09): conversas com 4 falas e ícones de impacto, missões do pátio, diário, patentes até Soldado de Linha.
 - M4 — Feridas e ferro concluído (PR #6 mergeado em 2026-12-09): ferimentos, inventário com peso e conserto, escudo, curandeira, briga das levas 10 contra 10.
 - M3 — Primeiro sangue concluído (PR #5 mergeado em 2026-12-08): combate a pé em 4 direções, bloqueio manual, stamina, dano por tipo, duelo com o Mestre Dagan.
 - M2 — Criação de personagem concluído (PR #4 mergeado em 2026-12-08): título, criação em 11 etapas, saves com 3 espaços + autosave.
@@ -18,4 +21,4 @@
 - M1 — Pé na estrada concluído (PR #1 mergeado em 2026-12-08).
 - M0 — Fundação concluído (repositório, projeto Godot, testes headless).
 
-**Próximo:** teste da primeira versão jogável; depois o polimento gráfico (principalmente personagens) e o M6 — Mundo vivo.
+**Próximo:** M7 — A cavalo. O polimento gráfico grande fica para o fim do projeto.

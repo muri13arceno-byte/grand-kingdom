@@ -3,6 +3,9 @@ extends Node
 ## O save em si fica em SaveSystem; aqui só os dados e a conversão para dicionário.
 
 const START_YEAR: int = 1187
+## Chance de o soldo atrasar num dia ("quando pagam, e costumam atrasar").
+const SOLDO_LATE_CHANCE: float = 0.25
+const BED_TAX: int = 2
 
 var year: int = START_YEAR
 var day: int = 1
@@ -34,6 +37,14 @@ var merit: int = 0
 var npc_memory: Dictionary[StringName, Array] = {}
 ## Relação pessoal com cada NPC (-10 a +10).
 var relations: Dictionary[StringName, int] = {}
+## Minuto do dia (0..1439) (M6). O dia é `day`; a estação sai do dia (Calendar).
+var minute: float = Calendar.START_MINUTE
+## Semente do mundo: sorteia o clima e o atraso do soldo (fixa por jogo).
+var world_seed: int = 1187
+## Estoque e bolsa dos vendedores (Market).
+var market: Dictionary = {}
+## Soldo que a Coroa ficou devendo (atrasos).
+var soldo_owed: int = 0
 
 
 func reset() -> void:
@@ -57,6 +68,10 @@ func reset() -> void:
 	merit = 0
 	npc_memory.clear()
 	relations.clear()
+	minute = Calendar.START_MINUTE
+	world_seed = 1187
+	market.clear()
+	soldo_owed = 0
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -69,7 +84,8 @@ func start_new_game(new_sheet: CharacterSheet) -> void:
 	skills.assign(d["skills"])
 	inventory.fill_start(d["items"])
 	_update_capacity()
-	reputation.assign(d["reputation"])
+	reputation.assign(Factions.starting(d["reputation"]))
+	world_seed = randi()
 	var quest: Dictionary = d["quest"]
 	if not String(quest.get("title", "")).is_empty():
 		quests.append(_new_quest(String(quest["id"]), String(quest["title"]), String(quest["desc"]), "pessoal"))
@@ -261,6 +277,117 @@ func set_paused(value: bool) -> void:
 	EventBus.game_paused.emit(value)
 
 
+# ---------------------------------------------------------------- tempo (M6)
+
+## Clima de agora (sai da semente, do dia e da hora).
+func weather() -> StringName:
+	return Weather.at(world_seed, day, minute)
+
+
+func season() -> StringName:
+	return Calendar.season(day)
+
+
+func daylight() -> float:
+	return Calendar.daylight(minute, day)
+
+
+## Passa o tempo. Cada hora cheia avisa; cada meia-noite começa um dia novo
+## (soldo, estoque dos vendedores, taxa do Tibald) e às vezes uma estação nova.
+func advance_minutes(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var left: float = amount
+	while left > 0.0:
+		var to_hour: float = 60.0 - fmod(minute, 60.0)
+		var step: float = minf(left, to_hour)
+		var before_weather: StringName = weather()
+		var full_hour: bool = step >= to_hour - 0.0001
+		minute += step
+		left -= step
+		if full_hour:
+			minute = roundf(minute)
+		if minute >= Calendar.MINUTES_PER_DAY - 0.0001:
+			minute = 0.0
+			_new_day()
+		if full_hour:
+			EventBus.hour_passed.emit(Calendar.hour(minute))
+		var now_weather: StringName = weather()
+		if now_weather != before_weather:
+			EventBus.weather_changed.emit(now_weather)
+
+
+## Avança até o horário (minuto do dia) dado, sempre para frente.
+func advance_to(target_minute: float) -> float:
+	var m: float = Calendar.minutes_until(minute, target_minute)
+	advance_minutes(m)
+	return m
+
+
+func _new_day() -> void:
+	var old_season: StringName = season()
+	day += 1
+	year = START_YEAR + Calendar.years_passed(day)
+	Market.restock_all()
+	# A Gunilde dá no máximo um pão fiado por dia.
+	set_flag(&"pao_fiado", false)
+	# Furto que ninguém viu: no dia seguinte a vivandeira dá falta e o boato corre.
+	if get_flag(&"furto_pendente", false):
+		set_flag(&"furto_pendente", false)
+		set_flag(&"furtou_gunilde", true)
+		Factions.change(&"povo", -1)
+	_pay_soldo()
+	_bed_tax()
+	EventBus.day_started.emit(day)
+	if season() != old_season:
+		EventBus.season_changed.emit(season())
+
+
+## Soldo de manhã, para quem está alistado. "Quando pagam": às vezes atrasa,
+## e o atrasado vem junto no dia que pagarem.
+func _pay_soldo() -> void:
+	if not has_flag(&"alistado"):
+		return
+	var due: int = Ranks.soldo(rank)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, day, "soldo"])
+	if rng.randf() < SOLDO_LATE_CHANCE:
+		soldo_owed += due
+		EventBus.world_notice.emit("O pagador não apareceu. Soldo atrasado de novo.")
+		return
+	var total: int = due + soldo_owed
+	soldo_owed = 0
+	add_coins(total)
+	EventBus.world_notice.emit("O pagador passou: +%s de soldo." % CharacterOptions.money_text(total))
+
+
+## O Tibald cobra a taxa de cama toda semana de quem já pagou uma vez
+## (a ampulheta da fala de pagar). Sem os dois cobres, a cama vai para outro.
+func _bed_tax() -> void:
+	if not remembers(&"tibald", "pagou") or has_flag(&"tibald_punido"):
+		return
+	var since: int = int(get_flag(&"taxa_dia", 0))
+	if since <= 0:
+		set_flag(&"taxa_dia", day)
+		return
+	if day - since < 7:
+		return
+	set_flag(&"taxa_dia", day)
+	if add_coins(-BED_TAX):
+		set_flag(&"sem_cama", false)
+		EventBus.world_notice.emit("O Cabo Tibald cobrou a taxa de cama da semana: −%s." % CharacterOptions.money_text(BED_TAX))
+	else:
+		set_flag(&"sem_cama", true)
+		EventBus.world_notice.emit("Sem dois cobres para o Tibald: esta semana sua cama é a lama.")
+
+
+## Pode dormir no barracão (pagou a taxa, ou resolveu a história com o Tibald).
+func has_bed() -> bool:
+	if has_flag(&"tibald_punido") or quest_state("taxa_de_cama") == "feita":
+		return true
+	return remembers(&"tibald", "pagou") and not get_flag(&"sem_cama", false)
+
+
 # ---------------------------------------------------------------- save
 
 ## Só tipos simples (JSON). Flags com valores complexos são ignoradas.
@@ -279,6 +406,7 @@ func to_dict() -> Dictionary:
 		"skill_xp": _str_keys(skill_xp),
 		"rank": rank, "merit": merit,
 		"npc_memory": _str_keys(npc_memory), "relations": _str_keys(relations),
+		"minute": minute, "world_seed": world_seed, "market": market.duplicate(true), "soldo_owed": soldo_owed,
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -330,6 +458,11 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	var rel: Dictionary[StringName, int] = _int_dict(data.get("relations", {}))
 	for k: StringName in rel:
 		relations[k] = clampi(rel[k], -10, 10)
+	var m: Variant = data.get("minute", Calendar.START_MINUTE)
+	minute = fposmod(float(m), Calendar.MINUTES_PER_DAY) if m is int or m is float else Calendar.START_MINUTE
+	world_seed = _int(data.get("world_seed"), 1187)
+	market = Market.read_save(data.get("market", {}))
+	soldo_owed = maxi(_int(data.get("soldo_owed"), 0), 0)
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
@@ -339,6 +472,10 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		attributes.assign(d["attributes"])
 		skills.assign(d["skills"])
 		reputation.assign(d["reputation"])
+	# Saves de antes do M6 não têm as facções novas: entram com o valor de começo.
+	for f: StringName in Factions.START:
+		if not reputation.has(f):
+			reputation[f] = Factions.START[f]
 	_update_capacity()
 	_ensure_main_quest()
 	EventBus.coins_changed.emit(coins)

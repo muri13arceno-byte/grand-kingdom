@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"pao"
+display_name = "Pão de centeio"
+description = "Pão escuro e duro. Enche a barriga."
+kind = 6
+weight = 0.4
+value = 1
+max_durability = 0
+stackable = true
+food_health = 8
+food_stamina = 20
+color = Color(0.55, 0.38, 0.22, 1)

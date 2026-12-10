@@ -54,9 +54,9 @@ Você chega ao **Pátio das Levas, em Aldermarch (Valdória)**, como ninguém. C
 | Diálogos e escolhas | árvores escritas com variações; sempre 4 falas com ícones de impacto; memória dos NPCs | M5 ✓ |
 | Missões e diário | principal, pessoais, facção, geradas (M5: principal, secundária e pessoal; geradas no M8) | M5 ✓ |
 | Patentes | promoção por mérito vista por superiores (M5: até Soldado de Linha) | M5 ✓ |
-| Facções e reputação | −100 a +100; crimes com testemunhas | M6 |
-| Economia | cobre/prata/ouro, preços por região, oferta e procura | M6 |
-| Tempo e clima | dia/noite, estações, chuva, neblina, neve | M6 |
+| Facções e reputação | −100 a +100 (mostrado em palavras); crimes com testemunhas | M6 ✓ |
+| Economia | cobre/prata/ouro, preços por região e estação, oferta e procura, soldo | M6 ✓ |
+| Tempo e clima | dia/noite, estações, chuva, neblina, neve | M6 ✓ |
 | Combate a cavalo | inércia, golpe com velocidade, carga com lança | M7 |
 | Mapa de viagem | exércitos marchando, regiões exploráveis | M8 |
 | Guerra e tropas | 100+ unidades, formações, cercos, saque; recrutar, soldo, moral | M9 |

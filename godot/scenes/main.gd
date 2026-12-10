@@ -16,6 +16,11 @@ var _camp: LevasCamp
 var _dialogue: DialogueBox
 var _journal: JournalScreen
 var _icons_toggle: CheckButton
+## M6: relógio, céu e clima; banca, guarda e fogueira; loja e esperar.
+var _day_night: DayNight
+var _life: CampLife
+var _shop: ShopScreen
+var _wait: WaitScreen
 ## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
 const FAINT_TIME: float = 3.5
 
@@ -33,7 +38,13 @@ func _ready() -> void:
 	_camp = LevasCamp.new()
 	_camp.name = "LevasCamp"
 	add_child(_camp)
-	for child: Node in [_player, $VillageStage, _yard, _camp]:
+	_life = CampLife.new()
+	_life.name = "CampLife"
+	add_child(_life)
+	_day_night = DayNight.new()
+	_day_night.name = "DayNight"
+	add_child(_day_night)
+	for child: Node in [_player, $VillageStage, _yard, _camp, _life, _day_night]:
 		child.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if GameState.sheet == null:
 		GameState.start_new_game(CharacterOptions.murilo())
@@ -43,6 +54,7 @@ func _ready() -> void:
 	rig.mode_changed.connect(_on_camera_mode_changed)
 	_on_camera_mode_changed(rig.mode)
 	_build_combat()
+	_build_world()
 	_build_pause_menu()
 	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
 	_notice.name = "Notice"
@@ -71,7 +83,13 @@ func _ready() -> void:
 ## O inventário abre e fecha aqui, antes da navegação da interface: com ele
 ## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
 func _input(event: InputEvent) -> void:
-	if _pause.visible or _dialogue.visible:
+	if _pause.visible or _dialogue.visible or _shop.visible:
+		return
+	if event.is_action_pressed(&"wait_time") and not _inventory.visible and not _journal.visible:
+		set_wait_open(not _wait.visible)
+		get_viewport().set_input_as_handled()
+		return
+	if _wait.visible:
 		return
 	if event.is_action_pressed(&"inventory") and not _journal.visible:
 		set_inventory_open(not _inventory.visible)
@@ -85,7 +103,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue.visible:
 		# A conversa só fecha por uma das 4 falas (uma delas é sempre ir embora).
 		return
-	if event.is_action_pressed(&"pause") and _inventory.visible:
+	if event.is_action_pressed(&"pause") and _shop.visible:
+		set_shop_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _wait.visible:
+		set_wait_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _inventory.visible:
 		set_inventory_open(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause") and _journal.visible:
@@ -94,8 +118,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"pause"):
 		set_menu_open(not _pause.visible)
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed and not _pause.visible \
-			and not _inventory.visible and not _journal.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseButton and event.pressed and not _pause.visible and not _shop.visible \
+			and not _wait.visible and not _inventory.visible and not _journal.visible \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
@@ -143,7 +168,8 @@ func set_journal_open(open: bool) -> void:
 ## Conversa com alguém do acampamento (E perto). O mundo para enquanto ela
 ## está aberta (escolha 2A). false = a pessoa não tem nada a dizer.
 func open_dialogue(id: String) -> bool:
-	if _dialogue.visible or _pause.visible or _inventory.visible or _journal.visible or _yard.is_dueling():
+	if _dialogue.visible or _pause.visible or _inventory.visible or _journal.visible or _shop.visible \
+			or _wait.visible or _yard.is_dueling():
 		return false
 	var data: DialogueData = DialogueLibrary.get_dialogue(id)
 	if data == null:
@@ -171,6 +197,9 @@ func _on_dialogue_finished(speaker: String, reply: String, notices: PackedString
 	QuestBook.update_lessons()
 	if not fight.is_empty():
 		_camp.start_fight(fight)
+	var action: String = _dialogue.runner.action
+	if action.begins_with("loja:"):
+		open_shop(StringName(action.trim_prefix("loja:")))
 
 
 ## Caiu fora de uma luta do pátio (sangrou até desmaiar): acorda ferido,
@@ -196,6 +225,127 @@ func wake_up() -> void:
 	if lost > 0:
 		text += " Sua bolsa sumiu (%s)." % CharacterOptions.money_text(lost)
 	_hud.show_line("", text, 5.0)
+
+
+# ---------------------------------------------------------------- M6: tempo, loja e descanso
+
+func _build_world() -> void:
+	_day_night.setup($VillageStage)
+	_life.setup(_player, _camp)
+	_life.sleep_requested.connect(sleep)
+	_life.theft_done.connect(func(caught: bool, text: String) -> void:
+		_hud.show_line("Guarda Orrin" if caught else "", text, 6.0 if caught else 3.5))
+	_shop = ShopScreen.new()
+	$UI.add_child(_shop)
+	_shop.close_requested.connect(set_shop_open.bind(false))
+	_wait = WaitScreen.new()
+	$UI.add_child(_wait)
+	_wait.close_requested.connect(set_wait_open.bind(false))
+	_wait.wait_chosen.connect(func(minutes: float) -> void:
+		set_wait_open(false)
+		var err: String = pass_time(minutes)
+		if not err.is_empty():
+			_hud.show_line("", err, 3.0))
+	EventBus.world_notice.connect(func(text: String) -> void: _hud.show_line("", text, 4.5))
+	EventBus.season_changed.connect(func(season: StringName) -> void:
+		_hud.show_flash("Começou o %s" % Calendar.SEASON_LABELS[season], Color("#F6D04D")))
+
+
+## Abre a banca de um vendedor (depois da conversa). Pausa o jogo.
+func open_shop(merchant: StringName) -> bool:
+	if Market.merchant(merchant).is_empty():
+		return false
+	_shop.open(merchant, _player)
+	set_shop_open(true)
+	return true
+
+
+func set_shop_open(open: bool) -> void:
+	_shop.visible = open
+	$UI/Help.visible = not open
+	GameState.set_paused(open)
+	if open:
+		_shop.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(_shop.find_child("Close", true, false) as Button).grab_focus()
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Esperar (T). Fecha sozinho se não der para descansar agora.
+func set_wait_open(open: bool) -> void:
+	if open:
+		var why: String = rest_block_reason()
+		if not why.is_empty():
+			_hud.show_line("", why, 3.0)
+			return
+	_wait.visible = open
+	GameState.set_paused(open)
+	if open:
+		_wait.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Por que não dá para esperar ou dormir agora ("" = dá).
+func rest_block_reason() -> String:
+	if _yard.is_dueling() or _camp.is_busy():
+		return "Não dá para descansar no meio de uma luta."
+	if _player.fighter.is_down():
+		return "Você está no chão."
+	if _player.fighter.wounds.bleed_rate() > 0.0:
+		return "Você está sangrando. Enfaixe antes (B)."
+	return ""
+
+
+## Faz o tempo passar de uma vez (esperar e dormir): feridas e fôlego andam
+## junto, como se o tempo tivesse corrido. Retorna "" ou o motivo de não dar.
+func pass_time(minutes: float) -> String:
+	var why: String = rest_block_reason()
+	if not why.is_empty():
+		return why
+	var real: float = minutes / Calendar.TIME_SCALE
+	var f: Fighter = _player.fighter
+	var t: float = 0.0
+	while t < real and not f.is_down():
+		var step: float = minf(5.0, real - t)
+		f.tick(step)
+		t += step
+	GameState.advance_minutes(minutes)
+	_day_night.snap()
+	return ""
+
+
+## Dormir até de manhã: na fogueira ("relento") ou no barracão. Ao relento, no
+## frio ou na chuva, sem capa de lã, acorda tremendo e com menos vida.
+func sleep(where: String) -> String:
+	var sun: Vector2 = Calendar.SUN_TIMES[GameState.season()]
+	var late: bool = GameState.minute >= 17.0 * 60.0 or GameState.minute < sun.x
+	if not late:
+		_hud.show_line("", "Ainda é dia. Para passar o tempo, sente e espere (T).", 3.5)
+		return "cedo"
+	var weather: StringName = GameState.weather()
+	var cold: bool = Weather.is_cold(weather, GameState.season())
+	var wet: bool = Weather.is_wet(weather)
+	var err: String = pass_time(Calendar.minutes_until_sunrise(GameState.minute, GameState.day))
+	if not err.is_empty():
+		_hud.show_line("", err, 3.0)
+		return err
+	var f: Fighter = _player.fighter
+	var text: String = "Você dorme no barracão, entre roncos e pulgas. Acorda inteir%s." % ("a" if GameState.sheet.is_female() else "o")
+	if where == "relento":
+		text = "Você dorme na lama, perto do fogo."
+		if (cold or wet) and _player.inventory.count(&"capa_la") <= 0:
+			f.health = minf(f.health, f.max_health * 0.7)
+			f.stamina = minf(f.stamina, f.max_stamina * 0.5)
+			f.health_changed.emit(f.health, f.max_health)
+			text = "A noite foi %s. Você acorda tremendo, com o corpo moído." % ("gelada" if cold else "de chuva")
+		elif cold or wet:
+			text += " A capa de lã segurou o frio."
+	_hud.show_line("", text, 5.0)
+	autosave()
+	return where
 
 
 ## Salva no espaço com a posição atual do jogador.

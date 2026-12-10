@@ -98,3 +98,16 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Configuração dos ícones fica em `user://settings.cfg`, fora do save.
   - Personagens novos feitos com a mesma ficha do jogador (`CharacterSheet`), com roupas novas só de NPC (hábito do frei, túnica da tropa, cavaleiro). Arma nova: porrete de carvalho (impacto).
   - Teclas novas: 1 a 4 (falas), J (diário).
+
+## 2026-12-09 — M6 Mundo vivo
+- **Escolhas do usuário (1A, 2A, 3A, 4A, confirmadas em 2026-12-09):** 1 dia de jogo = 48 minutos reais; reputação das facções só em palavras; sem fome (comida só devolve fôlego e vida); pego roubando leva multa ou chibatadas e perde reputação.
+- **Decidido por Claude (pode mudar):**
+  - Tempo no `GameState` (`day` + `minute`); contas em `Calendar`. Começa às 8h do 1º dia do Outono. Estações de 12 dias. Nascer e pôr do sol mudam com a estação.
+  - Clima em `Weather`, sorteado pela semente do jogo + dia + bloco de 4 horas (o save só guarda a semente). Metade das vezes repete o bloco anterior. Neve só no inverno; neblina só até o meio-dia. O primeiro dia tem sol até a tarde.
+  - Neve, chuva e estação vão para os shaders por variáveis globais (`season_tint`, `snow_amount`, `wetness`); copas das árvores trocam de cor no outono e no inverno. Chuva e neve são partículas que seguem a câmera.
+  - Facções em `Factions`: companhia, valdoria, povo, clero, graumark. Degraus em palavras: −60/−25/−5/+5/+25/+60. Preço com quem é da facção: −10% a +30%.
+  - Mercado em `Market`: preço = valor × região × estação × escassez (raiz de normal/atual, 0,7 a 2,5) × reputação × Comércio (−0,25% por ponto). Venda paga 40% (+0,2% por ponto de Comércio, até 65%). Estoque e bolsa voltam 1/3 do que falta por dia. Regiões além de Aldermarch já têm preço (Tornemor cercada: comida 2,6×) para o mapa de viagem do M8.
+  - Soldo de manhã com 25% de chance de atrasar. Taxa de cama de 2 cobres a cada 7 dias depois de pagar uma vez.
+  - Testemunhas: 15 m de vista com sol, cone de 120°, ouve colado (1,8 m). Agachar ×0,6; Furtividade até −40%; noite até ×0,35; neblina ×0,5.
+  - Save: campos novos opcionais (`minute`, `world_seed`, `market`, `soldo_owed`), sem mudar a versão. Saves antigos ganham as facções novas.
+  - Personagens novos: Gunilde (vivandeira) e Guarda Orrin, feitos com a ficha. Itens novos: pão, carne seca, cerveja, capa de lã. Tecla nova: T (esperar).

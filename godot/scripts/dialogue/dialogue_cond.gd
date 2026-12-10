@@ -5,6 +5,8 @@ extends RefCounted
 ##   flag:x=valor · mem:wim:prometeu · rel:wim>=2 · merit>=6 · rank>=1 · coins>=2
 ##   skill:fala>=30 · temp:esquentado · faith:devoto · class:nobre · kingdom:valdoria
 ##   reason:sonho · sex:feminino · secret:letrado · craft:leitura
+##   rep:povo>=10 · noite · season:inverno · weather:chuva · aberto:gunilde ·
+##   cabe:pao (cabe na mochila) · estoque:gunilde:pao (a vendedora tem) (M6)
 ## "!" na frente nega. Estado de missão: "", ativa, feita, falhou ("nenhuma" = "").
 
 const TEMP_PLURAL: Dictionary[String, String] = {
@@ -49,6 +51,21 @@ static func test(cond: String) -> bool:
 		"skill":
 			var parts: Array = _compare_parts(rest)
 			return _compare(int(GameState.skills.get(StringName(parts[0]), 0)), parts[1], parts[2])
+		"rep":
+			var parts: Array = _compare_parts(rest)
+			return _compare(Factions.get_rep(StringName(parts[0])), parts[1], parts[2])
+		"season":
+			return String(GameState.season()) == rest
+		"weather":
+			return String(GameState.weather()) == rest
+		"aberto":
+			return Market.is_open(StringName(rest), GameState.minute)
+		"cabe":
+			return GameState.inventory.can_carry(StringName(rest))
+		"estoque":
+			return Market.stock(StringName(rest.get_slice(":", 0)), StringName(rest.get_slice(":", 1))) > 0
+		"noite":
+			return Calendar.is_night(GameState.minute, GameState.day)
 	if SHEET_FIELDS.has(head):
 		return sheet != null and String(sheet.get(SHEET_FIELDS[head])) == rest
 	var p: Array = _compare_parts(cond)
@@ -94,6 +111,21 @@ static func lock_reason(cond: String) -> String:
 			return "Só quem sabe ler" if rest == "leitura" and not neg else ""
 		"reason":
 			return "Só quem sonha com a cavalaria" if rest == "sonho" and not neg else ""
+		"rep":
+			var p: Array = _compare_parts(rest)
+			if neg or not (String(p[1]) in [">=", ">"]):
+				return ""
+			return "Exige a confiança de %s" % Factions.short_of(StringName(p[0]))
+		"aberto":
+			return "" if neg else "A banca está fechada"
+		"cabe":
+			return "" if neg else "Não cabe na mochila"
+		"estoque":
+			return "" if neg else "Acabou"
+		"flag":
+			return "Ela já te deu um hoje" if neg and rest == "pao_fiado" else ""
+		"noite":
+			return "Só de noite" if not neg else "Só de dia"
 	if c.begins_with("coins") and not neg:
 		return "Exige %s" % CharacterOptions.money_text(int(_compare_parts(c)[2]))
 	return ""

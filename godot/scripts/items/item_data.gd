@@ -4,7 +4,7 @@ extends Resource
 ## carrega (com o desgaste dele) é uma entrada do Inventory que aponta para isto.
 ## Preços em cobres (100 cobres = 1 prata), como no resto do jogo.
 
-enum Kind { MISC, WEAPON, SHIELD, HEAD, BODY, BANDAGE }
+enum Kind { MISC, WEAPON, SHIELD, HEAD, BODY, BANDAGE, FOOD }
 
 @export var id: StringName = &""
 @export var display_name: String = ""
@@ -29,6 +29,25 @@ enum Kind { MISC, WEAPON, SHIELD, HEAD, BODY, BANDAGE }
 @export var trim_color: Color = Color("#5A3A22")
 ## Itens que se juntam numa pilha (ataduras).
 @export var stackable: bool = false
+## Comida e bebida (M6): quanto devolve de vida e de fôlego ao comer.
+@export var food_health: float = 0.0
+@export var food_stamina: float = 0.0
+## Esquenta quem dorme ao relento no frio (capa de lã).
+@export var warm: bool = false
+## Grupo para os preços por região e estação ("" = pelo tipo do item).
+@export var category: StringName = &""
+
+
+## Grupo de preço: comida, ferro, pano, remedio ou "" (sem ajuste).
+func price_category() -> StringName:
+	if category != &"":
+		return category
+	match kind:
+		Kind.FOOD: return &"comida"
+		Kind.WEAPON, Kind.SHIELD, Kind.HEAD: return &"ferro"
+		Kind.BODY: return &"pano"
+		Kind.BANDAGE: return &"remedio"
+	return &""
 
 
 ## Encaixe de equipamento deste item (vazio = não se equipa).

@@ -35,7 +35,7 @@ const DATA: Dictionary = {
 			"alt": {"nobre": "Sangue bom dormindo com a gentalha? Pra você a cama sai por três... não, dois. Dois cobres por semana, senhorzinho. Taxa de cama."},
 			"choices": [
 				{"text": "Pagar os dois cobres.", "requires": ["coins>=2"],
-					"effects": [["moedas", "", -2], ["missao", "taxa_de_cama", "falhou"], ["mem", "tibald", "pagou"], ["rel", "tibald", 1], ["depois", "tibald_cobra_mais", 0]],
+					"effects": [["moedas", "", -2], ["missao", "taxa_de_cama", "falhou"], ["mem", "tibald", "pagou"], ["flag", "taxa_dia", "hoje"], ["rel", "tibald", 1], ["depois", "tibald_cobra_mais", 0]],
 					"reply": "Viu? Fácil. Semana que vem, de novo. Hehe."},
 				{"text": "\"Não pago taxa nenhuma.\"",
 					"alt": {"esquentado": "\"Vem buscar, rato.\"", "calmo": "\"Não existe taxa de cama. Não vou pagar.\""},
@@ -53,7 +53,7 @@ const DATA: Dictionary = {
 			"text": "O sargento? Hehe. O sargento tem trezentos de vocês e uma garrafa. Quem você acha que ele escuta, carne nova? Hob. Dick.",
 			"choices": [
 				{"text": "Pagar logo os dois cobres.", "requires": ["coins>=2"],
-					"effects": [["moedas", "", -2], ["missao", "taxa_de_cama", "falhou"], ["mem", "tibald", "pagou"], ["depois", "tibald_cobra_mais", 0]],
+					"effects": [["moedas", "", -2], ["missao", "taxa_de_cama", "falhou"], ["mem", "tibald", "pagou"], ["flag", "taxa_dia", "hoje"], ["depois", "tibald_cobra_mais", 0]],
 					"reply": "Hehe. Pagou com medo. O melhor jeito."},
 				{"text": "Encarar os dois Pell.", "effects": [["mem", "tibald", "recusou"], ["rel", "tibald", -2], ["briga", "pell", 0]],
 					"reply": "Hehe. Quebra só um pouquinho, Hob."},

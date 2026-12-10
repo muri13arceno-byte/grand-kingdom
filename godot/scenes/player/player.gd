@@ -154,6 +154,22 @@ func use_bandage() -> bool:
 	return true
 
 
+## Come ou bebe um item de comida (M6): devolve vida (até o limite das feridas) e fôlego.
+func eat(uid: int) -> bool:
+	var e: Dictionary = inventory.get_entry(uid)
+	var item: ItemData = Inventory.item_of(e) if not e.is_empty() else null
+	if item == null or item.kind != ItemData.Kind.FOOD:
+		return false
+	inventory.remove(uid, 1)
+	var cap: float = fighter.wounds.health_cap(fighter.max_health)
+	fighter.health = minf(maxf(fighter.health, minf(fighter.health + item.food_health, cap)), fighter.max_health)
+	fighter.stamina = minf(fighter.stamina + item.food_stamina, fighter.max_stamina)
+	fighter.health_changed.emit(fighter.health, fighter.max_health)
+	fighter.stamina_changed.emit(fighter.stamina, fighter.max_stamina)
+	notice.emit("%s: comeu." % item.display_name if item.price_category() != &"bebida" else "%s: bebeu." % item.display_name)
+	return true
+
+
 func get_model() -> PlayerModel:
 	return _model
 

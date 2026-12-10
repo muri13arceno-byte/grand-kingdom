@@ -16,6 +16,11 @@ uniform float road_z_max = 44.0;
 
 varying vec3 v_world;
 
+// Estação, neve e chuva (M6, postos pelo DayNight).
+global uniform vec4 season_tint;
+global uniform float snow_amount;
+global uniform float wetness;
+
 #include "res://shaders/toon_light.gdshaderinc"
 
 float hash(vec2 p) {
@@ -59,7 +64,16 @@ void fragment() {
 	float border = (1.0 - smoothstep(edge, edge + 0.6, abs(rx))) * (1.0 - road);
 	g = mix(g, grass_dark.rgb, border * 0.45 * step(road_z_min, p.y) * step(p.y, road_z_max));
 	vec3 d = mix(dirt.rgb, dirt_dark.rgb, rut * 0.75 + (n - 0.5) * 0.3);
-	ALBEDO = mix(g, d, road);
+	g *= season_tint.rgb;
+	// Chuva: terra vira lama escura, grama escurece um pouco.
+	d = mix(d, d * vec3(0.62, 0.55, 0.5), wetness);
+	g *= 1.0 - wetness * 0.12;
+	vec3 col = mix(g, d, road);
+	// Neve em manchas: some primeiro nos sulcos da estrada.
+	float cover = smoothstep(1.0 - snow_amount * 1.15, 1.0 - snow_amount * 1.15 + 0.18, n * 0.6 + fine * 0.4);
+	cover *= mix(1.0, 0.55, road);
+	col = mix(col, vec3(0.92, 0.94, 0.99) * (0.96 + fine * 0.04), cover * step(0.01, snow_amount));
+	ALBEDO = col;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

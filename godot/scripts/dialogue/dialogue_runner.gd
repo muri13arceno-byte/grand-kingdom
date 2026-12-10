@@ -13,6 +13,8 @@ var node: DialogueNode
 var notices: PackedStringArray = []
 ## Briga pedida por uma fala (id do encontro; "" = nenhuma).
 var fight: String = ""
+## Tela pedida por uma fala para depois da conversa ("loja:gunilde"; "" = nenhuma).
+var action: String = ""
 ## Resposta final do NPC (mostrada como legenda quando a conversa acaba).
 var reply: String = ""
 ## Resultado do último teste de habilidade (true/false; null = sem teste).
@@ -25,6 +27,7 @@ func start(d: DialogueData) -> bool:
 	data = d
 	notices.clear()
 	fight = ""
+	action = ""
 	reply = ""
 	last_check = null
 	for e: Dictionary in d.entries:
@@ -90,6 +93,9 @@ func choose(i: int) -> bool:
 	for e: Dictionary in effects:
 		if e["tipo"] == "briga":
 			fight = String(e["alvo"])
+			continue
+		if e["tipo"] == "abrir":
+			action = String(e["alvo"])
 			continue
 		var note: String = DialogueEffects.apply(e)
 		if not note.is_empty():
