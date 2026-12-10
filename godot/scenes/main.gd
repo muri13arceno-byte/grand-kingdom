@@ -31,6 +31,10 @@ var _map: TravelMapScreen
 var _encounter: EncounterBox
 var _orders: OrdersScreen
 var _fair: HorseFairScreen
+## M9: a batalha, a tela dela e a mesa de guerra do Marechal.
+var _battle: Battle
+var _battle_hud: BattleHud
+var _war: WarCouncilScreen
 ## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
 const FAINT_TIME: float = 3.5
 
@@ -73,6 +77,7 @@ func _ready() -> void:
 	_build_combat()
 	_build_world()
 	_build_travel()
+	_build_war()
 	_build_pause_menu()
 	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
 	_notice.name = "Notice"
@@ -101,7 +106,11 @@ func _ready() -> void:
 ## O inventário abre e fecha aqui, antes da navegação da interface: com ele
 ## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
 func _input(event: InputEvent) -> void:
-	if _pause.visible or _dialogue.visible or _shop.visible or _encounter.visible or _orders.visible or _fair.visible:
+	if _pause.visible or _dialogue.visible or _shop.visible or _encounter.visible or _orders.visible or _fair.visible \
+			or _war.visible or _battle_hud.is_report_open():
+		return
+	if _battle.is_busy() and _battle_orders(event):
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"travel_map") and not _inventory.visible and not _journal.visible and not _wait.visible:
 		set_map_open(not _map.visible)
@@ -127,8 +136,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue.visible:
 		# A conversa só fecha por uma das 4 falas (uma delas é sempre ir embora).
 		return
-	if _encounter.visible:
-		return
+	if _encounter.visible or _battle_hud.is_report_open():
+		return  # o relatório só fecha pelo botão dele
 	if event.is_action_pressed(&"pause") and _map.visible:
 		set_map_open(false)
 		get_viewport().set_input_as_handled()
@@ -137,6 +146,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause") and _fair.visible:
 		set_fair_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _war.visible:
+		set_war_open(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause") and _shop.visible:
 		set_shop_open(false)
@@ -242,7 +254,7 @@ func _on_dialogue_finished(speaker: String, reply: String, notices: PackedString
 ## Caiu fora de uma luta do pátio (sangrou até desmaiar): acorda ferido,
 ## enfaixado por alguém, e sem a bolsa (GDD, decisão 16).
 func _on_player_downed() -> void:
-	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy():
+	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy() or _battle.is_busy():
 		return
 	_hud.show_line("", "Tudo escurece.", FAINT_TIME)
 	get_tree().create_timer(FAINT_TIME, false).timeout.connect(wake_up)
@@ -330,7 +342,7 @@ func set_wait_open(open: bool) -> void:
 
 ## Por que não dá para esperar ou dormir agora ("" = dá).
 func rest_block_reason() -> String:
-	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy():
+	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy() or _battle.is_busy():
 		return "Não dá para descansar no meio de uma luta."
 	if _player.fighter.is_down():
 		return "Você está no chão."
@@ -398,6 +410,9 @@ func sleep(where: String) -> String:
 ## Salva no espaço com a posição atual do jogador.
 ## Espaço com save de versão mais nova pede um segundo clique para substituir.
 func save_to(slot: String) -> Error:
+	if _battle.is_busy():
+		_pause_status.text = "Não dá para salvar no meio da batalha."
+		return ERR_BUSY
 	GameState.player_position = _player.global_position
 	var err: Error = SaveSystem.save_slot(slot, _confirm_slot == slot)
 	_confirm_slot = ""
@@ -414,6 +429,8 @@ func save_to(slot: String) -> Error:
 ## Se o automático for de uma versão mais nova do jogo, ele não é substituído:
 ## o menu avisa para salvar num espaço.
 func autosave() -> Error:
+	if _battle != null and _battle.is_busy():
+		return ERR_BUSY
 	GameState.player_position = _player.global_position
 	var err: Error = SaveSystem.autosave()
 	var msg: String = ""
@@ -476,7 +493,7 @@ func _build_travel() -> void:
 
 ## Duelo, briga ou luta do acampamento em andamento (não dá para viajar).
 func _combat_busy() -> bool:
-	return _yard.is_dueling() or _camp.is_busy()
+	return _yard.is_dueling() or _camp.is_busy() or (_battle != null and _battle.is_busy())
 
 
 func _any_m8_screen() -> bool:
@@ -689,3 +706,91 @@ func _refresh_slots() -> void:
 		var slot_info: Dictionary = SaveSystem.slot_info(slot)
 		var mark: String = " (atual)" if SaveSystem.current_slot == slot else ""
 		_slot_buttons[slot].text = "Espaço %s: %s%s" % [slot, SaveSystem.slot_label(slot_info), mark]
+
+
+# ---------------------------------------------------------------- M9: guerra
+
+func _build_war() -> void:
+	_battle = Battle.new()
+	add_child(_battle)
+	_battle.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_battle.setup(_player)
+	_battle.line.connect(_hud.show_line)
+	_battle.finished.connect(_on_battle_finished)
+	_battle_hud = BattleHud.new()
+	$UI.add_child(_battle_hud)
+	_battle_hud.setup(_battle)
+	_battle_hud.report_closed.connect(func() -> void:
+		$UI/Help.visible = true
+		GameState.set_paused(false)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		autosave())
+	_war = WarCouncilScreen.new()
+	$UI.add_child(_war)
+	_war.close_requested.connect(set_war_open.bind(false))
+	_war.battle_chosen.connect(start_battle)
+	_journey.war_requested.connect(set_war_open.bind(true))
+
+
+func set_war_open(open: bool) -> void:
+	_war.visible = open
+	$UI/Help.visible = not open
+	GameState.set_paused(open)
+	if open:
+		_war.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Vai para a batalha. "" = começou; senão o motivo.
+func start_battle(id: String, instant: bool = false) -> String:
+	var why: String = Battle.start_block(id)
+	if why.is_empty() and (_combat_busy() or _journey.is_busy()):
+		why = "Agora não."
+	if not why.is_empty():
+		_hud.show_line("", why, 3.5)
+		return why
+	set_war_open(false)
+	autosave()
+	_battle.start(id, instant)
+	return ""
+
+
+## Teclas de ordem na batalha. true = era uma ordem.
+func _battle_orders(event: InputEvent) -> bool:
+	if not event is InputEventKey or not event.is_pressed() or event.is_echo():
+		return false
+	for i: int in 5:
+		if event.is_action_pressed(StringName("squad_%d" % (i + 1))):
+			_hud.show_line("", _battle.select_squad(i if i < 4 else -1), 2.0)
+			_battle_hud.refresh()
+			return true
+	var keys: Array[StringName] = [&"dialogue_1", &"dialogue_2", &"dialogue_3", &"dialogue_4", &"order_5", &"order_6", &"order_7"]
+	for k: int in keys.size():
+		if event.is_action_pressed(keys[k]):
+			var t: String = _battle.give_order(k + 1)
+			if not t.is_empty():
+				_hud.show_line("Você", t, 2.0)
+			return true
+	return false
+
+
+func _on_battle_finished(rep: Dictionary) -> void:
+	var notes: PackedStringArray = Battle.apply_report(rep)
+	var back: Variant = rep.get("return")
+	_player.global_position = back if back is Vector3 else _journey.spawn_point()
+	_player.velocity = Vector3.ZERO
+	if _player.fighter.is_down() or bool(rep.get("player_fell", false)):
+		# Na guerra quem cai é recolhido pelos seus: acorda costurado, com a bolsa.
+		var wounds: Wounds = _player.fighter.wounds
+		while wounds.bandage():
+			pass
+		_player.recover()
+		_player.fighter.health = minf(_player.fighter.health, _player.fighter.max_health * 0.25)
+	_day_night.snap()
+	$UI/Help.visible = false
+	GameState.set_paused(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_battle_hud.show_report(rep, notes)

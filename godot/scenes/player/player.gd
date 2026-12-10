@@ -615,7 +615,8 @@ func check_lance(a: Vector3, b: Vector3) -> Dictionary:
 func _lance_fighters(a: Vector3, b: Vector3, speed: float) -> Dictionary:
 	for f: Node in get_tree().get_nodes_in_group(Fighter.GROUP):
 		var other: Fighter = f as Fighter
-		if other == null or other == fighter or other.is_down() or other.body() == null:
+		if other == null or other == fighter or other.is_down() or other.body() == null \
+				or fighter.is_ally(other):
 			continue
 		var at: Vector3 = other.body().global_position
 		var d: float = _seg_dist_xz(at, a, b)
@@ -669,7 +670,8 @@ func _trample(h: Horse) -> void:
 	var f: Vector3 = h.forward()
 	for n: Node in get_tree().get_nodes_in_group(Fighter.GROUP):
 		var other: Fighter = n as Fighter
-		if other == null or other == fighter or other.is_down() or other.body() == null:
+		if other == null or other == fighter or other.is_down() or other.body() == null \
+				or fighter.is_ally(other):
 			continue
 		var to: Vector3 = other.body().global_position - h.global_position
 		to.y = 0.0

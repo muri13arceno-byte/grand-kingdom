@@ -18,8 +18,10 @@ const LIST: Array[Dictionary] = [
 ]
 ## Mérito para a primeira promoção (Recruta → Soldado de Linha).
 const MERIT_SOLDADO: int = 6
-## Até onde se sobe nesta versão (escolha 4A).
+## Até onde o sargento promove na conversa (escolha 4A do M5).
 const MAX_RANK_NOW: int = 1
+## M9: até onde se sobe por mérito na guerra (o Marechal promove depois da batalha).
+const MAX_RANK_WAR: int = 4
 
 
 static func label(rank: int) -> String:

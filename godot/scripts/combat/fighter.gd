@@ -89,6 +89,12 @@ const HEALTH_REGEN: float = 1.5
 const HEALTH_REGEN_DELAY: float = 6.0
 ## Dano do último golpe recebido (para quem bateu mostrar).
 var last_hit_amount: int = 0
+## Quem deu o golpe que derrubou (null se caiu sangrando).
+## Lado na batalha (M9): -1 = nenhum. Quem tem o mesmo lado não se atropela
+## nem se acerta com a lança a cavalo.
+var team: int = -1
+var downed_by: Fighter = null
+var _incoming: Fighter = null
 
 
 func _ready() -> void:
@@ -257,6 +263,7 @@ func kick() -> bool:
 
 ## Um golpe alcançou este lutador. Retorna o resultado e aplica o efeito.
 func receive_attack(attacker: Fighter, dir: int, hold: float = 0.0) -> CombatRules.Result:
+	_incoming = attacker
 	if state == State.DOWN:
 		return CombatRules.Result.MISS
 	var w: WeaponData = attacker.weapon
@@ -315,6 +322,7 @@ func _hurt_at(part: StringName, type: CombatRules.DmgType, amount: int, base: fl
 ## Chute: quebra a guarda de quem bloqueia; em quem não bloqueia, só empurra.
 ## Empurrão com escudo (bash): empurra mais longe e derruba a guarda por mais tempo.
 func receive_kick(attacker: Fighter, bash: bool = false) -> bool:
+	_incoming = attacker
 	if state == State.DOWN:
 		return false
 	var broke: bool = state == State.BLOCK
@@ -331,6 +339,7 @@ func receive_kick(attacker: Fighter, bash: bool = false) -> bool:
 ## charge = veio a galope (derruba). Escudo levantado segura a ponta, mas quem
 ## segura voa longe e fica sem fôlego.
 func receive_charge(attacker: Fighter, damage: float, charge: bool) -> CombatRules.Result:
+	_incoming = attacker
 	if state == State.DOWN:
 		return CombatRules.Result.MISS
 	var push: Vector3 = _push_from(attacker)
@@ -356,6 +365,7 @@ func receive_charge(attacker: Fighter, damage: float, charge: bool) -> CombatRul
 
 ## M7: atropelado por um cavalo a trote ou mais rápido.
 func receive_trample(attacker: Fighter, speed: float) -> void:
+	_incoming = attacker
 	if state == State.DOWN:
 		return
 	knockback += _push_from(attacker) * clampf(speed * 0.7, 2.0, 7.0)
@@ -363,6 +373,28 @@ func receive_trample(attacker: Fighter, speed: float) -> void:
 	last_hit_amount = amount
 	_take(amount, CombatRules.STAGGER_TIME * 1.8)
 	hit_taken.emit(attacker, CombatRules.Result.HIT, amount, CombatRules.DmgType.BLUNT)
+
+
+## M9: flecha. `from` é de onde veio (o arqueiro). O escudo segura se estiver
+## virado para lá e levantado (ou na parede de escudos: `wall`).
+func receive_missile(attacker: Fighter, damage: float, from: Vector3, wall: bool = false) -> CombatRules.Result:
+	_incoming = attacker
+	if state == State.DOWN or body() == null:
+		return CombatRules.Result.MISS
+	var to_src: Vector3 = from - body().global_position
+	if has_shield() and WarRules.shield_stops_arrow(facing(), to_src, is_blocking() or wall):
+		_spend(4.0)
+		gear_worn.emit(&"escudo", damage * 0.15)
+		last_hit_amount = 0
+		hit_taken.emit(attacker, CombatRules.Result.BLOCKED, 0, CombatRules.DmgType.PIERCE)
+		return CombatRules.Result.BLOCKED
+	var part: StringName = WarRules.arrow_part(rng.randf())
+	var amount: int = CombatRules.damage(damage, CombatRules.DmgType.PIERCE, armor_for(part), 5)
+	_hurt_at(part, CombatRules.DmgType.PIERCE, amount, damage)
+	_take(amount, CombatRules.STAGGER_TIME * 0.5)
+	last_hit_amount = amount
+	hit_taken.emit(attacker, CombatRules.Result.HIT, amount, CombatRules.DmgType.PIERCE)
+	return CombatRules.Result.HIT
 
 
 # ---------------------------------------------------------------- tempo
@@ -426,6 +458,7 @@ func _tick_wounds(delta: float) -> void:
 		health_changed.emit(health, max_health)
 		if health <= 0.0:
 			block_dir = -1
+			downed_by = null
 			_set_state(State.DOWN)
 			downed.emit()
 	elif regen_health and _since_hurt >= HEALTH_REGEN_DELAY:
@@ -508,6 +541,7 @@ func _take(amount: float, stagger: float) -> void:
 	health_changed.emit(health, max_health)
 	block_dir = -1
 	if health <= 0.0:
+		downed_by = _incoming
 		_set_state(State.DOWN)
 		downed.emit()
 		return
@@ -558,3 +592,8 @@ func _release_time() -> float:
 
 func _recover_time() -> float:
 	return CombatRules.RECOVER_TIME / _speed()
+
+
+## Mesmo lado de uma batalha (os dois com lado marcado e igual)?
+func is_ally(other: Fighter) -> bool:
+	return other != null and team >= 0 and team == other.team

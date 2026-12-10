@@ -16,6 +16,8 @@ signal orders_requested
 signal sleep_requested(where: String, price: int)
 ## Chegou num lugar (depois de viajar ou ao carregar).
 signal arrived(place: StringName)
+## M9: mesa de guerra do Marechal (acampamento).
+signal war_requested
 
 ## Aldermarch: onde se chega pela estrada, onde o cavalo fica e o quadro de ordens.
 const ALDERMARCH_SPAWN: Vector3 = Vector3(5.2, 0.1, 35.0)
@@ -97,6 +99,7 @@ func enter_region(id: StringName, at_spawn: bool = true) -> void:
 		for t: String in region.talkers:
 			camp.add_talker(t, String(region.talkers[t]["name"]), region.talkers[t]["node"])
 		region.sleep_requested.connect(func(where: String, price: int) -> void: sleep_requested.emit(where, price))
+		region.war_requested.connect(func() -> void: war_requested.emit())
 	if id != WorldMap.ROAD:
 		GameState.road = {}
 	if at_spawn and player != null:
