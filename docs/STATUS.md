@@ -9,7 +9,7 @@
 - **Tropas do jogador:** recrutar infantaria (24 cobres, 1/dia) e arqueiro (34, 2/dia); cabem 3 (Recruta) a 5 (Soldado) homens, a Companhia completa até 5 com emprestados. Quem não recebe deserta. Quem cai na batalha morre; 3 batalhas ou abates viram veterano.
 - **Promoção na guerra:** mérito de batalha (vitória +3, derrota +1, 3 abates +1) leva até Sargento.
 - **Desempenho (medido na nuvem, sem placa de vídeo):** cerca de 0,09 ms por soldado por quadro (era 0,13 antes do LOD e da grade), batalha montada em 3,5 s (era 9 s).
-- Testes: `.\tools\run_tests.ps1` (186 passando). Prints: `godot/tools/m9_shot.gd`; imagens em `docs/img/m9_*.png`.
+- Testes: `.\tools\run_tests.ps1` (187 passando). Prints: `godot/tools/m9_shot.gd`; imagens em `docs/img/m9_*.png`.
 
 **Antes:**
 - M8 — Estrada para o leste concluído (PR #10 mergeado em 2026-12-10): mapa de viagem, Vau Cinzento, Marco Velho, acampamento, encontros na estrada, ordens geradas e cavalo próprio.

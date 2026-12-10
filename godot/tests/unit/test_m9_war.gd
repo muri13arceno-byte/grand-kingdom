@@ -52,6 +52,8 @@ func test_formations_have_shape() -> void:
 		if is_zero_approx(o.y):
 			front.append(o.x)
 	check_eq(front.size(), 7, "linha de 20 tem 7 na frente")
+	check_eq(WarRules.slot_offset(WarRules.Formation.LINHA, 0, 20), Vector2.ZERO, "líder no meio da frente (linha de 20)")
+	check_eq(WarRules.slot_offset(WarRules.Formation.COLUNA, 0, 20), Vector2.ZERO, "líder no meio da frente (coluna)")
 	# Todos os lugares são diferentes.
 	var seen: Dictionary = {}
 	for f: int in [WarRules.Formation.LINHA, WarRules.Formation.PAREDE, WarRules.Formation.SOLTA,
@@ -270,11 +272,24 @@ func test_save_roundtrip_m9() -> void:
 	# Save antigo (sem os campos novos) abre.
 	d.erase("troops")
 	d.erase("battles")
-	d["troops"] = [{"name": "", "kind": "infantaria"}, {"name": "X", "kind": "mago"}, 7]
 	GameState.reset()
 	GameState.from_dict(d, sheet)
-	check(GameState.troops.is_empty(), "lixo no save vira lança vazia")
-	check(GameState.battles.is_empty(), "sem batalhas")
+	check(GameState.troops.is_empty(), "save antigo: lança vazia")
+	check(GameState.battles.is_empty(), "save antigo: sem batalhas")
+
+
+func test_save_with_bad_troops() -> void:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
+	var sheet: CharacterSheet = GameState.sheet
+	d["troops"] = [{"name": "", "kind": "infantaria"}, {"name": "X", "kind": "mago"}, 7,
+		{"name": "Odo", "kind": "infantaria", "xp": [], "kills": {"a": 1}},
+		{"name": "Ivo", "kind": "arqueiro", "xp": "3", "kills": 2.0}]
+	GameState.reset()
+	GameState.from_dict(d, sheet)
+	check_eq(GameState.troops.size(), 2, "só os homens válidos voltam")
+	check_eq(int(GameState.troops[0]["xp"]), 0, "xp estranho vira 0")
+	check_eq(int(GameState.troops[1]["xp"]), 3, "xp em texto vale")
+	check_eq(int(GameState.troops[1]["kills"]), 2, "abates decimais valem")
 
 
 # ---------------------------------------------------------------- batalha

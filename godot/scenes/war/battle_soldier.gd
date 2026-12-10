@@ -36,6 +36,8 @@ var fled: bool = false
 var on_wall: bool = false
 var kills: int = 0
 var last_attacker: Fighter = null
+## Nível de detalhe só pela distância (antes do limite de perto).
+var dist_tier: int = 0
 ## Cerco: subindo a escada (0..1) e para onde.
 var climb: float = -1.0
 var climb_from: Vector3 = Vector3.ZERO
@@ -92,9 +94,12 @@ func apply_tier(t: int) -> void:
 	var ik_on: bool = t == 0
 	if poser != null:
 		poser.process_mode = Node.PROCESS_MODE_INHERIT if ik_on else Node.PROCESS_MODE_DISABLED
-		var weapon: Node = poser.find_child("Weapon", true, false)
-		if weapon != null and t == 2:
-			(weapon as Node3D).visible = false
+		var weapon: Node3D = poser.find_child("Weapon", true, false) as Node3D
+		# Longe some; de volta ao meio reaparece (perto, o poser cuida dele).
+		if weapon != null and t != 0:
+			weapon.visible = t == 1 and not fighter.is_down()
+	if _bow != null:
+		_bow.visible = t != 2
 	if model.skeleton != null:
 		for m: Node in model.skeleton.get_children():
 			if m is SkeletonModifier3D and not m is RidePose:
@@ -175,6 +180,7 @@ func step(delta: float, frame: int) -> void:
 		return
 	if fighter.is_down():
 		_vel = Vector3.ZERO
+		_push = Vector3.ZERO
 		shooting = false
 		model.set_aim(false)
 	elif climb >= 0.0:
@@ -304,6 +310,8 @@ func _flee(_delta: float) -> void:
 
 func leave_field() -> void:
 	fled = true
+	if battle != null and battle.player != null:
+		battle.player.fighter.opponents.erase(fighter)  # some da mira do jogador
 	visible = false
 	opponent = null
 	active = false

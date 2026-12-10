@@ -13,6 +13,8 @@ const WALL_H: float = 7.0
 const WALL_LEN: float = 46.0
 const GATE_W: float = 4.6
 const GATE_H: float = 5.2
+## Distância do pé da escada até a muralha.
+const LADDER_FOOT_OUT: float = 1.4
 const LADDER_X: Array[float] = [-16.0, 16.0]
 const PLAZA: Vector3 = Vector3(0.0, 0.0, -26.0)
 const RAM_START: Vector3 = Vector3(0.0, 0.0, 58.0)
@@ -126,8 +128,8 @@ func _build_siege() -> void:
 	_graumark_banner(g, Vector3(-(GATE_W * 0.5 + 1.8), WALL_H + 3.0, 0.2))
 	_graumark_banner(g, Vector3(GATE_W * 0.5 + 1.8, WALL_H + 3.0, 0.2))
 	# Escadas (aparecem encostadas quando a infantaria chega).
-	for x: float in LADDER_X:
-		ladders.append(_ladder(g, Vector3(x, 0, WALL_HALF + 1.4)))
+	for i: int in LADDER_X.size():
+		ladders.append(_ladder(g, ladder_foot(i)))
 	_build_ram(g)
 	# Praça do mercado atrás da muralha: casas em volta, poço no meio.
 	var town: Node3D = _group("Praca")
@@ -217,8 +219,9 @@ func show_ladder(i: int) -> void:
 
 
 ## Pé e topo da escada i (local).
+## O pé é onde a escada desenhada encosta no chão (ela tomba 0,2 rad até a muralha).
 static func ladder_foot(i: int) -> Vector3:
-	return Vector3(LADDER_X[i], 0.0, WALL_HALF + 2.6)
+	return Vector3(LADDER_X[i], 0.0, WALL_HALF + LADDER_FOOT_OUT)
 
 
 static func ladder_top(i: int) -> Vector3:

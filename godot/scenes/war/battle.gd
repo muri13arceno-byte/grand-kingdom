@@ -164,6 +164,7 @@ func _reset_counters() -> void:
 	gate_hp = WarRules.GATE_HP
 	ram_z = BattleStage.RAM_START.z
 	capture = 0.0
+	_ram_swing = 0.0
 	ladder_set = [0.0, 0.0]
 	ladder_up = [false, false]
 	_climb_timer = [0.0, 0.0]
@@ -426,6 +427,7 @@ func _physics_process(delta: float) -> void:
 			return
 		State.OUTRO:
 			_state_timer += delta
+			frame += 1
 			_step_units(delta)
 			if _state_timer >= OUTRO_TIME:
 				_end()
@@ -499,6 +501,12 @@ func _build_grid() -> void:
 			if not _grid.has(c):
 				_grid[c] = []
 			(_grid[c] as Array).append(u)
+	# Você entra antes das células quentes (sozinho também chama inimigo).
+	if player != null and not player.fighter.is_down():
+		var pc: Vector2i = _cell(player.global_position)
+		if not _grid.has(pc):
+			_grid[pc] = []
+		(_grid[pc] as Array).append(player)
 	# Células "quentes": perto de algum inimigo de cada lado (quem está longe
 	# de tudo nem procura alvo).
 	_hot = [{}, {}]
@@ -515,11 +523,6 @@ func _build_grid() -> void:
 					hot[c + Vector2i(dx, dz)] = true
 			if seen[0] and seen[1]:
 				break
-	if player != null and not player.fighter.is_down():
-		var pc: Vector2i = _cell(player.global_position)
-		if not _grid.has(pc):
-			_grid[pc] = []
-		(_grid[pc] as Array).append(player)
 
 
 ## Quem está nas células em volta de p (soldados e você).
@@ -675,6 +678,11 @@ func slot_of(u: BattleSoldier) -> Vector3:
 	return s.slot_world(u.slot_index, u.slot_count)
 
 
+## Debaixo do teto do aríete (o teto cobre 1,4 m para cada lado e 2,6 m para frente e trás).
+func _under_ram_roof(p: Vector3) -> bool:
+	return absf(p.x - ORIGIN.x) <= 1.9 and absf(p.z - (ORIGIN.z + ram_z)) <= 2.6
+
+
 func _ram_slot(i: int) -> Vector3:
 	var row: int = i / 2
 	var side: float = -1.0 if i % 2 == 0 else 1.0
@@ -730,11 +738,20 @@ func shoot(u: BattleSoldier, at: Node3D) -> void:
 
 ## A flecha pegou em alguém? (chamado por ArrowFlight)
 func _arrow_hit(a: Dictionary) -> bool:
-	var p: Vector3 = a["pos"]
-	for n: Node3D in _near(p, WarRules.ARROW_HIT_RADIUS + 0.5):
+	# Testa o trecho que a flecha andou neste quadro (rápida, ela pularia alguém).
+	var p1: Vector3 = a["pos"]
+	var p0: Vector3 = a.get("prev", p1)
+	var seg: Vector3 = p1 - p0
+	var seg2: float = seg.x * seg.x + seg.z * seg.z
+	var mid: Vector3 = (p0 + p1) * 0.5
+	for n: Node3D in _near(mid, WarRules.ARROW_HIT_RADIUS + 0.5 + seg.length() * 0.5):
 		if _side_of(n) == int(a["side"]) or _side_of(n) < 0:
 			continue
 		var base: Vector3 = n.global_position
+		var t: float = 0.0
+		if seg2 > 0.0001:
+			t = clampf(((base.x - p0.x) * seg.x + (base.z - p0.z) * seg.z) / seg2, 0.0, 1.0)
+		var p: Vector3 = p0 + seg * t
 		if p.y < base.y + 0.15 or p.y > base.y + 1.95:
 			continue
 		if Vector2(p.x - base.x, p.z - base.z).length() > WarRules.ARROW_HIT_RADIUS:
@@ -747,7 +764,7 @@ func _arrow_hit(a: Dictionary) -> bool:
 		if u != null and mode == &"cerco" and siege_phase < WarRules.SiegePhase.PRACA:
 			# Debaixo do teto do aríete ninguém leva flecha; na muralha, as ameias
 			# seguram boa parte.
-			if u.squad != null and u.squad.kind == WarRules.Kind.ARIETE:
+			if u.squad != null and u.squad.kind == WarRules.Kind.ARIETE and _under_ram_roof(u.global_position):
 				return true
 			if u.on_wall and u.side == 1 and _rng.randf() < WarRules.MERLON_COVER:
 				return true
@@ -769,7 +786,10 @@ func _update_lod() -> void:
 		if not is_instance_valid(u) or u.fled:
 			continue
 		var d: float = u.global_position.distance_to(eye)
-		var t: int = WarRules.lod_tier(d, u.tier)
+		# A folga da distância usa o nível pela distância, não o nível cortado
+		# pelo limite de perto (senão quem foi cortado demora a voltar).
+		var t: int = WarRules.lod_tier(d, u.dist_tier)
+		u.dist_tier = t
 		if t == 0:
 			near.append([d, u])
 		else:
@@ -876,7 +896,7 @@ func give_order(key: int) -> String:
 		7:
 			var any: bool = false
 			for s: Squad in list:
-				if s.kind == WarRules.Kind.ARQUEIROS:
+				if s.alive().any(func(m: BattleSoldier) -> bool: return m.archer):
 					s.fire_at_will = not s.fire_at_will
 					any = true
 					text = "Atirar à vontade!" if s.fire_at_will else "Segurar o fogo!"
@@ -1078,7 +1098,8 @@ func _enter_plaza() -> void:
 # ---------------------------------------------------------------- baixas e fim
 
 func _on_downed(u: BattleSoldier) -> void:
-	var killer: Fighter = u.last_attacker
+	# O golpe que derrubou; quem sangrou até cair fica com quem feriu por último.
+	var killer: Fighter = u.fighter.downed_by if u.fighter.downed_by != null else u.last_attacker
 	if killer != null and player != null and killer == player.fighter:
 		player_kills += 1
 	elif killer != null and killer.body() is BattleSoldier:
@@ -1116,18 +1137,19 @@ func side_out(side: int) -> bool:
 func _check_end() -> void:
 	if state != State.FIGHT:
 		return
+	if mode == &"cerco" and siege_phase == WarRules.SiegePhase.PRACA and capture >= 1.0:
+		_finish("venceu")
+		return
 	if player != null and player.fighter.is_down() and not player_fell:
 		player_fell = true
 		line.emit("", "Você caiu. A batalha segue sem você...", 3.0)
 		_finish(_auto_result())
 		return
-	if mode == &"cerco" and siege_phase == WarRules.SiegePhase.PRACA and capture >= 1.0:
-		_finish("venceu")
-		return
 	var you_out: bool = side_out(0)
 	var they_out: bool = side_out(1)
-	if mode == &"cerco" and siege_phase < WarRules.SiegePhase.PRACA:
-		# Antes da praça só perde quem fica sem gente (a muralha não "foge").
+	if mode == &"cerco":
+		# No cerco só se vence tomando a praça (a muralha não "foge", e quem
+		# fugiu da praça ainda deixa a praça para tomar).
 		they_out = false
 	if they_out:
 		_finish("venceu")
@@ -1147,7 +1169,7 @@ func _auto_result() -> String:
 	var va: float = WarRules.side_strength(a)
 	var vb: float = WarRules.side_strength(b)
 	if mode == &"cerco" and siege_phase < WarRules.SiegePhase.PRACA:
-		vb *= 1.6  # muralha e portão ainda de pé
+		return "perdeu"  # sem portão no chão não há vitória: o assalto recua
 	return "venceu" if WarRules.auto_winner(va, vb, _rng.randf()) == 0 else "perdeu"
 
 
@@ -1191,6 +1213,8 @@ func cleanup() -> void:
 		if is_instance_valid(u):
 			u.queue_free()
 	soldiers.clear()
+	for s: Squad in squads:
+		s.target = null  # esquadrões que miram um no outro não se seguram na memória
 	squads.clear()
 	mine.clear()
 	selected.clear()

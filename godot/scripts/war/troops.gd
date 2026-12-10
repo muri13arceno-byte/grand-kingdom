@@ -131,5 +131,14 @@ static func read_save(data: Variant) -> Array[Dictionary]:
 		var n: String = str(v.get("name", ""))
 		if not RECRUIT_COST.has(kind) or n.is_empty():
 			continue
-		out.append({"name": n, "kind": kind, "xp": maxi(int(v.get("xp", 0)), 0), "kills": maxi(int(v.get("kills", 0)), 0)})
+		out.append({"name": n, "kind": kind, "xp": _count(v.get("xp", 0)), "kills": _count(v.get("kills", 0))})
 	return out
+
+
+## Número do save: inteiro, decimal ou texto com número; qualquer outra coisa vale 0.
+static func _count(v: Variant) -> int:
+	if v is int or v is float:
+		return maxi(int(v), 0)
+	if v is String and (v as String).is_valid_float():
+		return maxi(int(float(v)), 0)
+	return 0

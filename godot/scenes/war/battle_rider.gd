@@ -20,6 +20,7 @@ var heading: Vector3 = Vector3.FORWARD
 var charge_state: StringName = &"chegando"
 var _charge_point: Vector3 = Vector3.ZERO
 var _hit_recently: Dictionary = {}
+var _charge_target: Squad = null
 var _dismounted: bool = false
 
 
@@ -60,10 +61,15 @@ func step(delta: float, frame: int) -> void:
 			leave_field()
 			return
 	elif squad != null and squad.order == WarRules.Order.CARREGAR and squad.target != null and not squad.target.is_out():
+		if squad.target != _charge_target:
+			_reset_charge()
+			_charge_target = squad.target
 		var res: Array = _charge_goal()
 		want = res[0]
 		want_speed = res[1]
 	else:
+		if _charge_target != null:
+			_reset_charge()
 		var slot: Vector3 = battle.slot_of(self) if battle != null else global_position
 		var to: Vector3 = Vector3(slot.x - global_position.x, 0.0, slot.z - global_position.z)
 		var d: float = to.length()
@@ -109,6 +115,13 @@ func step(delta: float, frame: int) -> void:
 		_anim_acc = 0.0
 
 
+## Carga acabou ou mudou de alvo: começa uma passagem nova.
+func _reset_charge() -> void:
+	charge_state = &"chegando"
+	_charge_target = null
+	_hit_recently.clear()
+
+
 ## Para onde ir na carga e a que velocidade: [direção, velocidade].
 func _charge_goal() -> Array:
 	var tc: Vector3 = squad.target.center()
@@ -138,8 +151,10 @@ func _charge_goal() -> Array:
 
 ## Lança e cavalo: acerta quem está logo à frente (uma vez por passagem).
 func _strike_ahead() -> void:
-	var now: float = Time.get_ticks_msec() / 1000.0
+	var now: float = battle.elapsed  # tempo da batalha (parado na pausa)
 	for f: Fighter in battle.enemies_near(self, HIT_REACH + 0.5):
+		if speed <= HorseRules.TRAMPLE_SPEED * 0.9:
+			break  # a pancada anterior freou o cavalo
 		if f.is_down() or f.body() == null:
 			continue
 		if _hit_recently.has(f) and now - float(_hit_recently[f]) < 3.0:

@@ -20,6 +20,7 @@ var _orders: Label
 var _fade: ColorRect
 var _report: PanelContainer
 var _report_text: Label
+var _refresh_acc: float = 0.0
 
 
 func _ready() -> void:
@@ -88,6 +89,11 @@ func setup(b: Battle) -> void:
 func _process(delta: float) -> void:
 	if battle == null or not visible:
 		return
+	# Ordens que o inimigo muda sozinho não avisam: refaz o painel de vez em quando.
+	_refresh_acc += delta
+	if _refresh_acc >= 0.5 and battle.is_busy():
+		_refresh_acc = 0.0
+		refresh()
 	var cut: bool = battle.state == Battle.State.CUT
 	_fade.color.a = move_toward(_fade.color.a, 1.0 if cut else 0.0, delta * 1.6)
 
@@ -205,6 +211,10 @@ func _build_report() -> void:
 		visible = false
 		report_closed.emit())
 	v.add_child(ok)
+
+
+func is_report_open() -> bool:
+	return _report != null and _report.visible
 
 
 func show_report(rep: Dictionary, notes: PackedStringArray) -> void:

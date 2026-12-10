@@ -107,7 +107,7 @@ func _ready() -> void:
 ## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
 func _input(event: InputEvent) -> void:
 	if _pause.visible or _dialogue.visible or _shop.visible or _encounter.visible or _orders.visible or _fair.visible \
-			or _war.visible:
+			or _war.visible or _battle_hud.is_report_open():
 		return
 	if _battle.is_busy() and _battle_orders(event):
 		get_viewport().set_input_as_handled()
@@ -136,8 +136,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue.visible:
 		# A conversa só fecha por uma das 4 falas (uma delas é sempre ir embora).
 		return
-	if _encounter.visible:
-		return
+	if _encounter.visible or _battle_hud.is_report_open():
+		return  # o relatório só fecha pelo botão dele
 	if event.is_action_pressed(&"pause") and _map.visible:
 		set_map_open(false)
 		get_viewport().set_input_as_handled()
@@ -342,7 +342,7 @@ func set_wait_open(open: bool) -> void:
 
 ## Por que não dá para esperar ou dormir agora ("" = dá).
 func rest_block_reason() -> String:
-	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy():
+	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy() or _battle.is_busy():
 		return "Não dá para descansar no meio de uma luta."
 	if _player.fighter.is_down():
 		return "Você está no chão."

@@ -64,8 +64,9 @@ static func slot_offset(formation: int, i: int, n: int, mounted: bool = false) -
 		Formation.COLUNA:
 			var cols: int = mini(3, n)
 			var row: int = i / cols
-			var col: int = i % cols
-			return Vector2((col - (cols - 1) * 0.5) * sp.x, row * sp.y)
+			var col: int = center_out(i % cols, mini(cols, n - row * cols))
+			var in_row1: int = mini(cols, n - row * cols)
+			return Vector2((col - (in_row1 - 1) * 0.5) * sp.x, row * sp.y)
 		Formation.CUNHA:
 			# Fileira r tem 2r+1 cavaleiros: a ponta na frente.
 			var r: int = 0
@@ -80,10 +81,19 @@ static func slot_offset(formation: int, i: int, n: int, mounted: bool = false) -
 			ranks = mini(ranks, n)
 			var cols2: int = ceili(float(n) / float(ranks))
 			var row2: int = i / cols2
-			var col2: int = i % cols2
 			# A última fileira, incompleta, fica no meio.
 			var in_row: int = mini(cols2, n - row2 * cols2)
+			# Cada fileira enche do meio para as pontas: o 0 (o líder) fica no meio da frente.
+			var col2: int = center_out(i % cols2, in_row)
 			return Vector2((col2 - (in_row - 1) * 0.5) * sp.x, row2 * sp.y)
+
+
+## A k-ésima coluna de uma fileira de w, do meio para as pontas (meio, direita, esquerda...).
+static func center_out(k: int, w: int) -> int:
+	var m: int = (w - 1) / 2
+	if k == 0:
+		return m
+	return m + (k + 1) / 2 if k % 2 == 1 else m - k / 2
 
 
 ## Largura da frente da formação (m).

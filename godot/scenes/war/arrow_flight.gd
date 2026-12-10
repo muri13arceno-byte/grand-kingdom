@@ -11,7 +11,6 @@ const HIT_CEILING: float = 10.0
 
 ## Cada flecha: {"pos", "vel", "shooter" (Fighter), "from", "side", "life", "stuck"}.
 var arrows: Array[Dictionary] = []
-var _next: int = 0
 
 
 func _ready() -> void:
@@ -36,19 +35,15 @@ func _ready() -> void:
 
 func clear() -> void:
 	arrows.clear()
-	_next = 0
 	multimesh.visible_instance_count = 0
 
 
 func launch(from: Vector3, vel: Vector3, shooter: Fighter, side: int) -> void:
 	var a: Dictionary = {"pos": from, "vel": vel, "shooter": shooter, "from": from, "side": side,
 		"life": 0.0, "stuck": false}
-	if arrows.size() < MAX:
-		arrows.append(a)
-	else:
-		# Reaproveita a mais velha.
-		arrows[_next] = a
-		_next = (_next + 1) % MAX
+	if arrows.size() >= MAX:
+		arrows.pop_front()  # a lista fica na ordem de saída: a da frente é a mais velha
+	arrows.append(a)
 
 
 func in_flight() -> int:
@@ -74,6 +69,7 @@ func advance(delta: float, hit_test: Callable, ground: Callable) -> void:
 		var v: Vector3 = a["vel"]
 		v.y -= WarRules.ARROW_GRAVITY * delta
 		a["vel"] = v
+		a["prev"] = a["pos"]
 		var p: Vector3 = (a["pos"] as Vector3) + v * delta
 		a["pos"] = p
 		# Só perto da altura de alguém (no chão ou em cima da muralha).
