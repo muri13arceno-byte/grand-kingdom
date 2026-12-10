@@ -304,7 +304,8 @@ func _draw_lance() -> void:
 	if cam.is_position_behind(tip):
 		return
 	var p: Vector2 = cam.unproject_position(tip)
-	var armed: bool = player.couch >= 1.0
+	var armed: bool = player.couch >= 1.0 and player.mount != null \
+			and absf(player.mount.speed) >= HorseRules.CHARGE_MIN_SPEED
 	var col: Color = COL_AIM if armed else Color(1, 1, 1, 0.5)
 	draw_arc(p, 11.0, 0.0, TAU, 24, Color(0.16, 0.11, 0.09, 0.9), 5.0)
 	draw_arc(p, 11.0, 0.0, TAU, 24, col, 2.5)

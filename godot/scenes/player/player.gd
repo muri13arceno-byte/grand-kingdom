@@ -430,10 +430,17 @@ func dismount(fall: bool = false) -> void:
 	_rig.extra_length = 0.0
 	_shape.disabled = false
 	# Desce pelo lado esquerdo (+X do cavalo); se tiver coisa no caminho, pelo direito.
-	var spot: Vector3 = h.global_position + h.global_basis.x.normalized() * 1.0
-	var xf: Transform3D = Transform3D(Basis.IDENTITY, spot)
-	if is_inside_tree() and test_move(xf, Vector3.ZERO):
-		spot = h.global_position - h.global_basis.x.normalized() * 1.0
+	# Se os dois lados estiverem ocupados (cerca dos dois lados), desce por trás.
+	var side: Vector3 = h.global_basis.x.normalized()
+	var spots: Array[Vector3] = [h.global_position + side, h.global_position - side,
+			h.global_position - h.global_basis.z.normalized() * 1.9]
+	var spot: Vector3 = spots[0]
+	if is_inside_tree():
+		for c: Vector3 in spots:
+			# recovery_as_collision: conta também quando o lugar já encosta em algo.
+			if not test_move(Transform3D(Basis.IDENTITY, c), Vector3.ZERO, null, 0.001, true):
+				spot = c
+				break
 	global_position = spot
 	if fall and not fighter.is_down():
 		fighter.health = maxf(fighter.health - 5.0, 1.0)

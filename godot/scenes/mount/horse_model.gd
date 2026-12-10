@@ -410,11 +410,17 @@ func _tick_idle(delta: float) -> void:
 	if delta <= 0.0:
 		return
 	var still: bool = _move < 0.1
-	_graze_timer -= delta
-	if _graze_timer <= 0.0:
-		_graze_timer = _rng.randf_range(5.0, 11.0)
-		if still and _graze < 0.5 and _rng.randf() < 0.45:
-			_graze_timer = -_rng.randf_range(3.0, 5.0)  # tempo pastando
+	# _graze_timer > 0: esperando; < 0: pastando (conta para cima até 0).
+	if _graze_timer < 0.0:
+		_graze_timer = minf(_graze_timer + delta, 0.0)
+		if _graze_timer >= 0.0 or not still:
+			_graze_timer = _rng.randf_range(5.0, 11.0)
+	else:
+		_graze_timer -= delta
+		if _graze_timer <= 0.0:
+			_graze_timer = _rng.randf_range(5.0, 11.0)
+			if still and _graze < 0.5 and _rng.randf() < 0.45:
+				_graze_timer = -_rng.randf_range(3.0, 5.0)  # tempo pastando
 	var want_graze: float = 1.0 if still and _graze_timer < 0.0 else 0.0
 	_graze = move_toward(_graze, want_graze, delta * 0.8)
 	_swish_timer -= delta
