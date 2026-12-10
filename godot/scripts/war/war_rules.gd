@@ -116,12 +116,12 @@ static func next_formation(kind: int, current: int) -> int:
 
 const MORALE_START: float = 100.0
 ## Abaixo disso o esquadrão foge.
-const ROUT_AT: float = 25.0
+const ROUT_AT: float = 20.0
 ## Quanto da moral some se o esquadrão inteiro morresse (dividido por cabeça).
-const LOSS_WEIGHT: float = 85.0
+const LOSS_WEIGHT: float = 70.0
 const LEADER_LOSS: float = 10.0
 ## Esquadrão amigo fugiu perto / inimigo fugiu.
-const ALLY_ROUT: float = -10.0
+const ALLY_ROUT: float = -5.0
 const ENEMY_ROUT: float = 8.0
 ## Você perto (15 m) segura a moral: perdas pesam menos (mais com Liderança).
 const PRESENCE_RADIUS: float = 15.0
@@ -155,6 +155,8 @@ const ARROW_DAMAGE: float = 26.0
 const SHOT_TIME: Vector2 = Vector2(3.6, 5.2)
 ## Raio em que a flecha pega alguém (m).
 const ARROW_HIT_RADIUS: float = 0.42
+## Cerco: chance de a ameia segurar a flecha em quem defende a muralha.
+const MERLON_COVER: float = 0.45
 
 
 ## Velocidade inicial para acertar `to` saindo de `from` (tiro baixo).
@@ -177,7 +179,7 @@ static func arrow_velocity(from: Vector3, to: Vector3, speed: float = ARROW_SPEE
 
 ## Erro de mira (raio em m) pela distância e pela habilidade de Arco (0..100).
 static func arrow_spread(distance: float, arco: int) -> float:
-	return (0.5 + distance * 0.045) * (1.0 - clampf(arco, 0, 100) / 160.0)
+	return (0.3 + distance * 0.026) * (1.0 - clampf(arco, 0, 100) / 160.0)
 
 
 ## Chance de a flecha pegar em quem está na formação (solta espalha).
@@ -218,12 +220,14 @@ static func arrow_part(roll: float) -> StringName:
 ## braço por IK e contorno. Depois: "meio" e "longe".
 const LOD_NEAR: float = 22.0
 const LOD_FAR: float = 50.0
+## No máximo tantos soldados com o detalhe cheio de uma vez (os mais perto).
+const NEAR_CAP: int = 14
 ## Folga para não ficar trocando de nível na borda.
 const LOD_HYSTERESIS: float = 3.0
 ## De quantos em quantos quadros a animação anda em cada nível.
-const ANIM_EVERY: Array[int] = [1, 3, 8]
+const ANIM_EVERY: Array[int] = [1, 4, 10]
 ## De quantos em quantos quadros o soldado pensa (escolhe alvo, decide golpe).
-const THINK_EVERY: Array[int] = [1, 2, 4]
+const THINK_EVERY: Array[int] = [2, 3, 6]
 ## Contorno em tela na batalha: some entre essas distâncias.
 const OUTLINE_FADE: Vector2 = Vector2(LOD_NEAR, LOD_FAR - 8.0)
 

@@ -74,6 +74,8 @@ var ladder_set: Array[float] = [0.0, 0.0]
 var ladder_up: Array[bool] = [false, false]
 
 var _grid: Dictionary = {}
+var _hot: Array = [{}, {}]
+const HOT_REACH: int = 4
 var _attackers: Dictionary = {}
 var _swinging: Dictionary = {}
 var _lod_timer: float = 0.0
@@ -192,8 +194,8 @@ func _plan_spawns() -> void:
 		_add_squad(&"arq", "Arqueiros", 0, WarRules.Kind.ARQUEIROS, 14, Vector3(6, 0, 66), Vector3.FORWARD)
 		_add_squad(&"ram", "Aríete", 0, WarRules.Kind.ARIETE, WarRules.RAM_CREW, BattleStage.RAM_START, Vector3.FORWARD)
 		_add_band(band, Vector3(12, 0, 52))
-		_add_squad(&"g_muralha", "Arqueiros na muralha", 1, WarRules.Kind.ARQUEIROS, 14, Vector3(0, BattleStage.WALL_H, 0), Vector3.BACK)
-		_add_squad(&"g_guarda", "Guarda da muralha", 1, WarRules.Kind.INFANTARIA, 8, Vector3(0, BattleStage.WALL_H, 0), Vector3.BACK)
+		_add_squad(&"g_muralha", "Arqueiros na muralha", 1, WarRules.Kind.ARQUEIROS, 10, Vector3(0, BattleStage.WALL_H, 0), Vector3.BACK)
+		_add_squad(&"g_guarda", "Guarda da muralha", 1, WarRules.Kind.INFANTARIA, 6, Vector3(0, BattleStage.WALL_H, 0), Vector3.BACK)
 
 
 ## A sua lança: os seus homens, completados pela Companhia até LOAN_UP_TO.
@@ -264,6 +266,8 @@ func _spawn_next() -> void:
 	s.size_at_start = maxi(s.size_at_start, n)
 	add_child(u)
 	var at: Vector3 = _start_spot(s, i, n)
+	if s.on_wall:
+		u.post = at
 	u.global_position = at
 	u.face(at + s.facing, 0.0)
 	if u is BattleRider:
@@ -397,6 +401,8 @@ func _begin_fight() -> void:
 	if mode == &"cerco":
 		var p: Dictionary = WarRules.SIEGE_PHASES[0]
 		phase_changed.emit(0, String(p["title"]), String(p["goal"]))
+	else:
+		phase_changed.emit(0, title, "Quebre a linha de Graumark ou ponha os esquadrões dela em fuga.")
 	line.emit("Marechal", "Em formação! Esperem a minha ordem... e a sua.", 4.0)
 	changed.emit()
 
@@ -449,7 +455,7 @@ func step(delta: float) -> void:
 			continue
 		s.tick(delta, enemies[s.side], follow, follow_face)
 	_step_units(delta)
-	arrows.advance(delta, _arrow_hit, func(_p: Vector3) -> float: return ORIGIN.y)
+	arrows.advance(delta, _arrow_hit, func(_q: Vector3) -> float: return ORIGIN.y)
 	_lod_timer -= delta
 	if _lod_timer <= 0.0:
 		_lod_timer = LOD_PERIOD
@@ -480,6 +486,12 @@ func _cell(p: Vector3) -> Vector2i:
 
 
 func _build_grid() -> void:
+	for s: Squad in squads:
+		var list: Array = s.alive()
+		for i: int in list.size():
+			var m: BattleSoldier = list[i]
+			m.slot_index = i
+			m.slot_count = list.size()
 	_grid.clear()
 	for u: BattleSoldier in soldiers:
 		if u.is_fighting():
@@ -487,6 +499,22 @@ func _build_grid() -> void:
 			if not _grid.has(c):
 				_grid[c] = []
 			(_grid[c] as Array).append(u)
+	# Células "quentes": perto de algum inimigo de cada lado (quem está longe
+	# de tudo nem procura alvo).
+	_hot = [{}, {}]
+	for c: Vector2i in _grid:
+		var seen: Array[bool] = [false, false]
+		for n: Node3D in _grid[c]:
+			var side: int = _side_of(n)
+			if side < 0 or seen[side]:
+				continue
+			seen[side] = true
+			var hot: Dictionary = _hot[1 - side]
+			for dx: int in range(-HOT_REACH, HOT_REACH + 1):
+				for dz: int in range(-HOT_REACH, HOT_REACH + 1):
+					hot[c + Vector2i(dx, dz)] = true
+			if seen[0] and seen[1]:
+				break
 	if player != null and not player.fighter.is_down():
 		var pc: Vector2i = _cell(player.global_position)
 		if not _grid.has(pc):
@@ -531,6 +559,11 @@ func _count_targets() -> void:
 		_attackers[u.opponent] = int(_attackers.get(u.opponent, 0)) + 1
 		if u.fighter.is_attacking():
 			_swinging[u.opponent] = int(_swinging.get(u.opponent, 0)) + 1
+
+
+## Tem inimigo a até ~HOT_REACH células? (barato: a grade já marcou)
+func enemy_close(u: BattleSoldier) -> bool:
+	return (_hot[u.side] as Dictionary).has(_cell(u.global_position))
 
 
 func attacker_count(target: Fighter) -> int:
@@ -632,18 +665,14 @@ func slot_of(u: BattleSoldier) -> Vector3:
 	if s == null:
 		return u.global_position
 	if s.on_wall:
-		var idx: int = s.members.find(u)
-		return _wall_post(s, idx, s.members.size())
+		return u.post
 	if s.kind == WarRules.Kind.ARIETE and mode == &"cerco" and siege_phase < WarRules.SiegePhase.PRACA:
-		var alive: Array = s.alive()
-		return _ram_slot(alive.find(u))
+		return _ram_slot(u.slot_index)
 	if u.on_wall and mode == &"cerco":
 		var li: int = 0 if u.global_position.x < ORIGIN.x else 1
-		var k: int = s.members.find(u) % 4
+		var k: int = u.slot_index % 4
 		return ORIGIN + BattleStage.ladder_top(li) + Vector3((k - 1.5) * 1.2, 0, -0.3)
-	var list: Array = s.alive()
-	var i: int = list.find(u)
-	return s.slot_world(maxi(i, 0), maxi(list.size(), 1))
+	return s.slot_world(u.slot_index, u.slot_count)
 
 
 func _ram_slot(i: int) -> Vector3:
@@ -715,6 +744,13 @@ func _arrow_hit(a: Dictionary) -> bool:
 			continue
 		var wall: bool = false
 		var u: BattleSoldier = n as BattleSoldier
+		if u != null and mode == &"cerco" and siege_phase < WarRules.SiegePhase.PRACA:
+			# Debaixo do teto do aríete ninguém leva flecha; na muralha, as ameias
+			# seguram boa parte.
+			if u.squad != null and u.squad.kind == WarRules.Kind.ARIETE:
+				return true
+			if u.on_wall and u.side == 1 and _rng.randf() < WarRules.MERLON_COVER:
+				return true
 		if u != null and u.squad != null and u.squad.formation == WarRules.Formation.PAREDE:
 			wall = true
 		var shooter: Fighter = a["shooter"] if is_instance_valid(a["shooter"]) else null
@@ -728,10 +764,20 @@ func _arrow_hit(a: Dictionary) -> bool:
 func _update_lod() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	var eye: Vector3 = cam.global_position if cam != null else (player.global_position if player != null else ORIGIN)
+	var near: Array = []
 	for u: BattleSoldier in soldiers:
 		if not is_instance_valid(u) or u.fled:
 			continue
-		u.apply_tier(WarRules.lod_tier(u.global_position.distance_to(eye), u.tier))
+		var d: float = u.global_position.distance_to(eye)
+		var t: int = WarRules.lod_tier(d, u.tier)
+		if t == 0:
+			near.append([d, u])
+		else:
+			u.apply_tier(t)
+	# Detalhe cheio (braço por IK) só para os mais perto: no máximo NEAR_CAP.
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	for i: int in near.size():
+		(near[i][1] as BattleSoldier).apply_tier(0 if i < WarRules.NEAR_CAP else 1)
 
 
 ## Quantos soldados em cada nível de detalhe [perto, meio, longe].
@@ -757,7 +803,9 @@ func _set_outline(battle_on: bool) -> void:
 				continue
 			if battle_on:
 				if _outline_saved.x < 0.0:
-					_outline_saved = Vector2(float(mat.get_shader_parameter(&"fade_start")), float(mat.get_shader_parameter(&"fade_end")))
+					var fs: Variant = mat.get_shader_parameter(&"fade_start")
+					var fe: Variant = mat.get_shader_parameter(&"fade_end")
+					_outline_saved = Vector2(float(fs) if fs != null else 35.0, float(fe) if fe != null else 150.0)
 				mat.set_shader_parameter(&"fade_start", WarRules.OUTLINE_FADE.x)
 				mat.set_shader_parameter(&"fade_end", WarRules.OUTLINE_FADE.y)
 			elif _outline_saved.x >= 0.0:
@@ -873,7 +921,10 @@ func _enemy_general(delta: float) -> void:
 
 func _tick_ram_squad(s: Squad, delta: float) -> void:
 	if siege_phase >= WarRules.SiegePhase.PRACA:
-		s.kind = WarRules.Kind.INFANTARIA
+		if s.kind == WarRules.Kind.ARIETE:
+			s.kind = WarRules.Kind.INFANTARIA
+			s.label = "Equipe do aríete"
+			changed.emit()
 		return
 	s.anchor = ORIGIN + Vector3(0, 0, ram_z)
 	s.facing = Vector3.FORWARD
@@ -914,7 +965,7 @@ func _tick_ladder_squad(s: Squad, delta: float) -> void:
 	var alive: Array = s.alive()
 	var foot: Vector3 = ORIGIN + BattleStage.ladder_foot(0 if s.id == &"inf" else 1)
 	var li: int = 0 if s.id == &"inf" else 1
-	var to: Vector3 = foot + Vector3(0, 0, 4.0) - s.anchor
+	var to: Vector3 = foot + Vector3(0, 0, 1.2) - s.anchor
 	to.y = 0.0
 	if to.length() > 0.3:
 		s.anchor += to.normalized() * minf(WarRules.march_speed(s.formation, s.kind) * delta, to.length())
@@ -952,8 +1003,8 @@ func _set_phase(p: int) -> void:
 
 
 func _tick_siege(delta: float) -> void:
-	if siege_phase != WarRules.SiegePhase.PRACA:
-		return
+	if siege_phase != WarRules.SiegePhase.PRACA or capture >= 1.0:
+		return  # Praça tomada é tomada: não volta.
 	var plaza: Vector3 = ORIGIN + BattleStage.PLAZA
 	var att: int = 0
 	var def: int = 0
@@ -1002,6 +1053,7 @@ func _enter_plaza() -> void:
 			m.on_wall = false
 			m.opponent = null
 			m.global_position = gate_in + Vector3(lane + (i % 3 - 1) * 1.3, 0, 2.0 + (i / 3) * 1.4)
+			m._pos_valid = false
 			i += 1
 		k += 1
 	if player != null:
@@ -1046,7 +1098,7 @@ func _on_downed(u: BattleSoldier) -> void:
 
 
 func _on_routed(s: Squad) -> void:
-	line.emit("", "%s %s!" % [s.label, "fugiu" if s.side == 1 else "debandou"], 3.0)
+	line.emit("", "%s em fuga!" % s.label, 3.0)
 	for o: Squad in squads:
 		if o == s or o.is_out():
 			continue

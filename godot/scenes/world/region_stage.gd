@@ -14,6 +14,8 @@ extends Node3D
 ## A estrada corre em z (sul +z, chegada; norte −z), como em Aldermarch.
 
 signal sleep_requested(where: String, price: int)
+## M9: E na mesa de guerra do Marechal (acampamento).
+signal war_requested
 
 const HALF: Vector2 = Vector2(55.0, 60.0)
 const ROAD_AMP: float = 3.0
@@ -30,6 +32,9 @@ var bed_spot: Vector3 = Vector3.INF
 var bed_price: int = 0
 var bed_kind: String = "relento"
 var bed_label: String = ""
+## M9: mesa de guerra (acampamento): onde se escolhe a batalha e a sua lança.
+var war_spot: Vector3 = Vector3.INF
+const WAR_LABEL: String = "[E] Mesa de guerra do Marechal Strand"
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _no_grass: Array[Rect2] = []
@@ -100,6 +105,8 @@ func prompt_text(player: Player) -> String:
 		return "[E] Falar com %s" % contact_name
 	if bed_spot != Vector3.INF and _near(player, to_global(bed_spot), 2.4):
 		return bed_label
+	if war_spot != Vector3.INF and _near(player, to_global(war_spot), 2.6):
+		return WAR_LABEL
 	return ""
 
 
@@ -117,6 +124,9 @@ func interact(player: Player) -> String:
 		return "%s: \"Nada da Companhia para mim? Então circula, soldado.\"" % contact_name
 	if bed_spot != Vector3.INF and _near(player, to_global(bed_spot), 2.4):
 		sleep_requested.emit(bed_kind, bed_price)
+		return "-"
+	if war_spot != Vector3.INF and _near(player, to_global(war_spot), 2.6):
+		war_requested.emit()
 		return "-"
 	return ""
 
@@ -432,6 +442,27 @@ func _build_acampamento() -> void:
 			_sphere(t, 4.0 + j * 1.6, sp, Color("#5A5560").lerp(Color("#9A96A0"), j / 6.0), Vector3(1.0, 0.8, 1.0))
 	_lantern_post(g, Vector3(road_x(c.z + r.y - 2.0) + 2.6, 0, c.z + r.y - 2.0))
 	_torch(g, desk + Vector3(-1.8, 0, 2.2))
+	_war_table(g, Vector3(road_x(-16.0) - 9.0, 0, -16.0))
+
+
+## M9: tenda de comando com a mesa de guerra (mapa de Rocabrava e do campo,
+## peças de madeira) e o Marechal Hartwin Strand.
+func _war_table(g: Node3D, at: Vector3) -> void:
+	_pavilion(g, at)
+	_box(g, Vector3(1.6, 0.08, 1.1), at + Vector3(1.4, 0.95, 0), Palette.WOOD.lightened(0.05))
+	_box(g, Vector3(1.4, 0.9, 0.9), at + Vector3(1.4, 0.45, 0), Palette.WOOD.darkened(0.2))
+	_box(g, Vector3(1.3, 0.01, 0.85), at + Vector3(1.4, 1.0, 0), Color("#E9DCB9"))
+	for i: int in 6:
+		var blue: bool = i < 3
+		_box(g, Vector3(0.08, 0.1, 0.05), at + Vector3(1.0 + (i % 3) * 0.3, 1.06, 0.25 if blue else -0.25),
+			Palette.VALDORIA_BLUE if blue else Color("#2E2A2C"))
+	_solid_box(g, Vector3(1.6, 1.0, 1.1), at + Vector3(1.4, 0.5, 0))
+	var sheet: CharacterSheet = npc(&"masculino", 52, 0.5, &"forte", &"quadrado", &"cinza", &"clara", &"curto",
+		&"grisalho", &"cavaleiro", "Hartwin")
+	sheet.beard = &"cheia"
+	sheet.marks.append(&"cicatriz_sobrancelha")
+	_person("strand", "Marechal Strand", sheet, at + Vector3(2.6, 0, 0.2), -PI * 0.5, false)
+	war_spot = at + Vector3(0.4, 0, 0.0)
 
 
 # ---------------------------------------------------------------- Estrada

@@ -6,6 +6,8 @@ extends MultiMeshInstance3D
 
 const MAX: int = 320
 const STUCK_TIME: float = 25.0
+## Acima disso não há ninguém (muralha de 7 m + um homem de pé).
+const HIT_CEILING: float = 10.0
 
 ## Cada flecha: {"pos", "vel", "shooter" (Fighter), "from", "side", "life", "stuck"}.
 var arrows: Array[Dictionary] = []
@@ -74,7 +76,8 @@ func advance(delta: float, hit_test: Callable, ground: Callable) -> void:
 		a["vel"] = v
 		var p: Vector3 = (a["pos"] as Vector3) + v * delta
 		a["pos"] = p
-		if p.y < 2.4 and hit_test.call(a):
+		# Só perto da altura de alguém (no chão ou em cima da muralha).
+		if p.y < HIT_CEILING and hit_test.call(a):
 			arrows.remove_at(i)
 			continue
 		var g: float = float(ground.call(p))

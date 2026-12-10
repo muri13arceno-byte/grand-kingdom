@@ -212,10 +212,20 @@ func tick(delta: float, enemies: Array, follow: Vector3, follow_facing: Vector3)
 		speed = 0.0
 	if dist > 0.25:
 		anchor += flat / dist * minf(speed * delta, dist)
-	facing = facing.slerp(goal_facing, clampf(delta * 2.0, 0.0, 1.0)).normalized() if facing.dot(goal_facing) > -0.95 \
-			else goal_facing
+	turn_toward(goal_facing, delta)
+
+
+## Gira a frente do esquadrão para `dir` (no chão), no máximo ~115°/s.
+func turn_toward(dir: Vector3, delta: float) -> void:
+	var want: Vector3 = Vector3(dir.x, 0.0, dir.z)
+	if want.length_squared() < 0.0001:
+		return
+	want = want.normalized()
+	var ang: float = facing.signed_angle_to(want, Vector3.UP)
+	var step: float = clampf(ang, -2.0 * delta, 2.0 * delta)
+	facing = facing.rotated(Vector3.UP, step)
 	facing.y = 0.0
-	facing = facing.normalized()
+	facing = facing.normalized() if facing.length_squared() > 0.0001 else want
 
 
 ## Quão atrasados estão os soldados em relação ao lugar (m, média).

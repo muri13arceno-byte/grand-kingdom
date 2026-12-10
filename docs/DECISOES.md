@@ -139,3 +139,16 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Regiões montadas longe de Aldermarch na mesma cena (Vau em x=1000, Marco 2000, Acampamento 3000, estrada 4000); Aldermarch some quando se está fora. Gente nova feita com a ficha (`CharacterSheet`): Hanne, Brannoc, Corvin, Ulf, Haskel, Lenz, Yesun, bandidos e batedores (roupas novas só de NPC: bandido e Graumark).
   - Save: campos novos opcionais (`region`, `road`, `orders`, `own_horse`, `away_days`), sem mudar a versão. Save antigo começa em Aldermarch.
   - Itens novos: peixe seco e despacho selado. Tecla nova: M (mapa).
+
+## 2026-12-10 — M9 Guerra
+- **Ideias do usuário aplicadas:** soldados em esquadrões que seguem um líder (só o esquadrão escolhe o caminho); LOD pela distância da câmera (contorno some, sombra simples, animação em taxa menor); cerco por fases (aríete e escadas sob flechas, portão, praça central).
+- **Escolhas de Claude pelas opções recomendadas (o usuário pode trocar):** o jogador comanda todos os esquadrões de Valdória (alternativa: só a própria lança); a sua lança segue você por padrão; duas batalhas fixas sempre disponíveis entre 6h e 17h, repetíveis com recompensa menor (alternativa: batalhas que aparecem no mapa com os exércitos); a fase 3 do cerco começa com um corte para dentro do portão (alternativa: entrar andando); você luta a pé; sem salvar no meio da batalha; promoção até Sargento por mérito de guerra.
+- **Decidido por Claude (pode mudar):**
+  - Regras em `WarRules` (`godot/scripts/war/war_rules.gd`), lança em `Troops`, esquadrão em `Squad`, batalha em `Battle` (montada longe, em x=5000).
+  - Moral começa em 100, foge abaixo de 20. Perdas pesam 70 (proporcional ao tamanho), líder caído −10, vizinho em fuga −5, inimigo em fuga +8. Liderança perto (15 m) segura a moral.
+  - Flechas: 42 m/s, alcance 12 a 80 m, dano 26, um tiro a cada 3,6 a 5,2 s; erro cresce com a distância e cai com a habilidade Arco. Escudo erguido de frente segura; parede de escudos segura quase tudo; ameias seguram 45% na muralha; a equipe do aríete fica debaixo do teto.
+  - LOD: perto até 22 m (no máximo 14 soldados), longe acima de 50 m, folga de 3 m. Animação a cada 1/4/10 quadros, decisão a cada 2/3/6.
+  - Cerco: portão 100 de vida, aríete com 6 homens anda 1,2 m/s e bate a cada 2,8 s (7,5 de dano com equipe cheia); escada leva 6 s para subir com 2 homens no pé, um homem sobe a cada 1,4 s; praça tomada em 15 s sem defensor a 9 m.
+  - Lança: recruta 3, soldado 5, veterano 6, cabo 10, sargento 16. Infante 24 cobres e 1/dia; arqueiro 34 e 2/dia. Mérito de guerra: veterano 10, cabo 15, sargento 22, uma patente por batalha.
+  - Saque: 14 cobres na 1ª vitória, 6 nas seguintes, +2 por abate seu. Cair na batalha não mata: acorda no acampamento com 25% de vida, com a bolsa.
+  - Personagem novo: Marechal Hartwin Strand (52 anos, grisalho, cicatriz na sobrancelha), feito com a ficha. Teclas novas na batalha: F1 a F5 e 5, 6, 7.

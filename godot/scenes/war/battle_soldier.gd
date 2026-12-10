@@ -41,8 +41,16 @@ var climb: float = -1.0
 var climb_from: Vector3 = Vector3.ZERO
 var climb_to: Vector3 = Vector3.ZERO
 var shooting: bool = false
+## Lugar fixo (defensor da muralha).
+var post: Vector3 = Vector3.ZERO
 
 var _vel: Vector3 = Vector3.ZERO
+var _push: Vector3 = Vector3.ZERO
+var _pos: Vector3 = Vector3.ZERO
+var _pos_valid: bool = false
+## Lugar na formação (a Battle conta uma vez por quadro: índice entre os de pé).
+var slot_index: int = 0
+var slot_count: int = 1
 var _anim_acc: float = 0.0
 var _think_acc: float = 0.0
 var _target_timer: float = 0.0
@@ -81,11 +89,11 @@ func apply_tier(t: int) -> void:
 	model.set_real_shadow(WarRules.real_shadow(t))
 	if _blob != null:
 		_blob.visible = not WarRules.real_shadow(t) and not fled
-	var ik_on: bool = t < 2
+	var ik_on: bool = t == 0
 	if poser != null:
 		poser.process_mode = Node.PROCESS_MODE_INHERIT if ik_on else Node.PROCESS_MODE_DISABLED
 		var weapon: Node = poser.find_child("Weapon", true, false)
-		if weapon != null and not ik_on:
+		if weapon != null and t == 2:
 			(weapon as Node3D).visible = false
 	if model.skeleton != null:
 		for m: Node in model.skeleton.get_children():
@@ -173,18 +181,29 @@ func step(delta: float, frame: int) -> void:
 		_tick_climb(delta)
 	elif squad != null and squad.is_routed:
 		_flee(delta)
-	elif think_now:
+	elif think_now or (opponent != null and (frame + lod_frame) % maxi(WarRules.think_every(tier) / 2, 1) == 0):
 		_vel = _decide(_think_acc)
 		_think_acc = 0.0
-	var push: Vector3 = Vector3.ZERO
-	if battle != null and is_fighting() and climb < 0.0:
+	var push: Vector3 = _push
+	if battle != null and is_fighting() and climb < 0.0 and (tier == 0 or (frame + lod_frame) % 2 == 0):
 		push = battle.separation(self)
+		_push = push
 	var move: Vector3 = _vel + Vector3(fighter.knockback.x, 0.0, fighter.knockback.z) + push
+	var anim_now: bool = (frame + lod_frame) % WarRules.anim_every(tier) == 0
 	if climb < 0.0:
-		global_position += move * delta
+		# Longe, o nó só é movido junto com a animação (mexer no nó move os
+		# ~30 filhos dele; a posição de verdade anda todo quadro em _pos).
+		if not _pos_valid:
+			_pos = global_position
+			_pos_valid = true
+		_pos += move * delta
 		if battle != null:
-			global_position = battle.constrain(self, global_position)
-	if (frame + lod_frame) % WarRules.anim_every(tier) == 0:
+			_pos = battle.constrain(self, _pos)
+		if anim_now or tier == 0:
+			global_position = _pos
+	else:
+		_pos_valid = false
+	if anim_now:
 		model.animate(_anim_acc, Vector2(_vel.x, _vel.z).length(), true)
 		model.advance_animation(_anim_acc)
 		_anim_acc = 0.0
@@ -196,7 +215,8 @@ func _decide(dt: float) -> Vector3:
 	var slot: Vector3 = battle.slot_of(self) if battle != null else global_position
 	var from_slot: float = Vector2(global_position.x - slot.x, global_position.z - slot.z).length()
 	var lost: bool = opponent == null or not is_instance_valid(opponent) or opponent.is_down()
-	if lost or _target_timer <= 0.0:
+	var dropped: bool = opponent != null and lost
+	if (dropped or _target_timer <= 0.0) and (battle == null or battle.enemy_close(self)):
 		_target_timer = TARGET_TIME
 		var radius: float = ENGAGED_RADIUS if (squad != null and squad.engaged) or (on_wall and side == 0) else DEFEND_RADIUS
 		if archer and not lost:
