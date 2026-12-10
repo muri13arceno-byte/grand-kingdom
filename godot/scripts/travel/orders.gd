@@ -124,7 +124,9 @@ static func accept(offer: Dictionary) -> String:
 	o["state"] = "ativa"
 	GameState.orders.append(o)
 	if o["kind"] == "despacho":
-		GameState.inventory.add(&"despacho", 1)
+		var uid: int = GameState.inventory.add(&"despacho", 1)
+		if uid >= 0:
+			GameState.inventory.get_entry(uid)["order"] = String(o["id"])
 	var q: Dictionary = GameState._new_quest(String(o["id"]), String(o["title"]), String(o["desc"]), "gerada")
 	GameState.quests.append(q)
 	GameState._log_quest(q, "%s Prazo: dia %d." % [o["desc"], int(o["deadline"])])
@@ -140,7 +142,7 @@ static func deliverable_at(place: StringName) -> Array[Dictionary]:
 			continue
 		match String(o["kind"]):
 			"despacho":
-				if GameState.inventory.count(&"despacho") > 0:
+				if letter_uid(String(o["id"])) >= 0:
 					out.append(o)
 			"mantimentos":
 				if GameState.inventory.count(StringName(String(o["item"]))) >= int(o["qty"]):
@@ -170,8 +172,10 @@ static func deliver(id: String) -> String:
 		return ""
 	match String(o["kind"]):
 		"despacho":
-			if not GameState.inventory.consume(&"despacho"):
+			var letter: int = letter_uid(id)
+			if letter < 0:
 				return ""
+			GameState.inventory.remove(letter, 1)
 		"mantimentos":
 			var item: StringName = StringName(String(o["item"]))
 			if GameState.inventory.count(item) < int(o["qty"]):
@@ -235,23 +239,21 @@ static func on_new_day() -> int:
 			o["state"] = "falhou"
 			GameState.add_merit(-1)
 			Factions.change(&"companhia", -2)
-			# Some só a carta desta ordem: se as cartas na mochila são só as das
-			# outras ordens de despacho (esta foi largada), nada é tirado.
-			if o["kind"] == "despacho" and GameState.inventory.count(&"despacho") > _other_dispatches(o):
-				GameState.inventory.consume(&"despacho")
+			# Some só a carta desta ordem (se ainda estiver na mochila).
+			if o["kind"] == "despacho" and letter_uid(String(o["id"])) >= 0:
+				GameState.inventory.remove(letter_uid(String(o["id"])), 1)
 			GameState.finish_quest(String(o["id"]), false, "O prazo passou. O sargento anotou o seu nome, e não foi para elogiar.")
 			EventBus.world_notice.emit("Ordem perdida: %s." % o["title"])
 			failed += 1
 	return failed
 
 
-## Quantas outras ordens de despacho ativas há (cada uma tem a sua carta).
-static func _other_dispatches(o: Dictionary) -> int:
-	var n: int = 0
-	for other: Dictionary in active():
-		if other != o and other["kind"] == "despacho":
-			n += 1
-	return n
+## A carta (uid no inventário) de uma ordem de despacho, ou -1.
+static func letter_uid(order_id: String) -> int:
+	for e: Dictionary in GameState.inventory.entries:
+		if e.get("id") == "despacho" and e.get("order") == order_id:
+			return int(e["uid"])
+	return -1
 
 
 ## Lê as ordens do save (só o que tem tipo e id).

@@ -11,5 +11,5 @@ kind = 0
 weight = 0.1
 value = 0
 max_durability = 0
-stackable = true
+stackable = false
 color = Color(0.93, 0.88, 0.74, 1)

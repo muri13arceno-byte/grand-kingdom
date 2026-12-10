@@ -411,9 +411,17 @@ func test_expired_dispatch_keeps_other_letter() -> void:
 	b["id"] = "t_despacho_b"
 	b["deadline"] = int(a["deadline"]) + 5
 	Orders.accept(b)
+	check(Orders.deliver(String(a["id"])).is_empty(), "sem a própria carta, a ordem A não é entregue")
+	check_eq(GameState.inventory.count(&"despacho"), 1, "e a carta da B continua na mochila")
 	GameState.day = int(a["deadline"]) + 1
 	Orders.on_new_day()
 	check_eq(GameState.inventory.count(&"despacho"), 1, "a carta da outra ordem fica")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
+	var sheet: CharacterSheet = GameState.sheet
+	GameState.reset()
+	GameState.from_dict(d, sheet)
+	check(Orders.letter_uid(String(b["id"])) >= 0, "a carta continua sendo da ordem B depois do save")
+	check(not Orders.deliver(String(b["id"])).is_empty(), "a ordem B é entregue com a carta dela")
 	var bad: Array[Dictionary] = Orders.read_save([{"id": "x", "kind": "mantimentos", "item": 42, "qty": 3, "to": "acampamento"}])
 	check(bad.is_empty(), "ordem de mantimentos com item que não existe é descartada")
 

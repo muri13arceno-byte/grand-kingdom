@@ -295,6 +295,9 @@ func from_dict(data: Variant) -> void:
 				"n": maxi(int(n) if (n is int or n is float) else 1, 1)}
 			if raw.get("name", null) is String:
 				e["name"] = raw["name"]
+			# Carta de uma ordem (despacho): de qual ordem ela é.
+			if raw.get("order", null) is String:
+				e["order"] = raw["order"]
 			entries.append(e)
 			_next_uid = maxi(_next_uid, int(uid) + 1)
 	var eq: Variant = (data as Dictionary).get("equipped", {})
