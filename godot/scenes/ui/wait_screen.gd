@@ -51,7 +51,7 @@ func refresh() -> void:
 		["Esperar 1 hora", 60.0],
 		["Esperar 4 horas", 240.0],
 		["Até o anoitecer", Calendar.minutes_until(GameState.minute, sun.y + 30.0)],
-		["Até de manhã", Calendar.minutes_until(GameState.minute, sun.x + 30.0)],
+		["Até de manhã", Calendar.minutes_until_sunrise(GameState.minute, GameState.day)],
 	]
 	if night:
 		options[2] = ["Até a meia-noite", Calendar.minutes_until(GameState.minute, 0.0)]

@@ -151,9 +151,16 @@ static func apply(e: Dictionary) -> String:
 			if GameState.promote():
 				return "Promovido a %s." % Ranks.label(GameState.rank)
 		"flag":
-			GameState.set_flag(StringName(target), v)
+			# "hoje" grava o dia de agora (ex.: quando a taxa de cama foi paga).
+			GameState.set_flag(StringName(target), GameState.day if str(v) == "hoje" else v)
 		"item":
-			var item: ItemData = ItemCatalog.get_item(StringName(target))
+			# "pao@gunilde": sai do estoque da vendedora.
+			var item: ItemData = ItemCatalog.get_item(StringName(target.get_slice("@", 0)))
 			if item != null and GameState.inventory.add(item.id, maxi(n, 1)) >= 0:
+				if target.contains("@"):
+					var who: StringName = StringName(target.get_slice("@", 1))
+					var st: Dictionary = Market.state(who)
+					if not st.is_empty():
+						st["stock"][String(item.id)] = maxi(Market.stock(who, item.id) - maxi(n, 1), 0)
 				return "Recebeu: %s" % item.display_name
 	return ""

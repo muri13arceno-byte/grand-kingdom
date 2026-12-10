@@ -328,7 +328,7 @@ func sleep(where: String) -> String:
 	var weather: StringName = GameState.weather()
 	var cold: bool = Weather.is_cold(weather, GameState.season())
 	var wet: bool = Weather.is_wet(weather)
-	var err: String = pass_time(Calendar.minutes_until(GameState.minute, sun.x + 30.0))
+	var err: String = pass_time(Calendar.minutes_until_sunrise(GameState.minute, GameState.day))
 	if not err.is_empty():
 		_hud.show_line("", err, 3.0)
 		return err

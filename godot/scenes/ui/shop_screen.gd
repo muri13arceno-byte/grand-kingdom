@@ -88,6 +88,7 @@ func refresh() -> void:
 	var who: String = String(spec.get("name", merchant))
 	_title.text = "Banca da %s" % who
 	_note.text = price_note(spec)
+	var focus: Array = _focus_spot()
 	_clear(_goods)
 	var goods: Dictionary = spec.get("goods", {})
 	for item_id: Variant in goods:
@@ -129,6 +130,36 @@ func refresh() -> void:
 		_bag.add_child(UiTheme.small_label("Nada que ela queira comprar (o que está vestido não entra).", 16))
 	_coins.text = "Sua bolsa: %s   ·   Bolsa da %s: %s" % [CharacterOptions.money_text(GameState.coins), who,
 		CharacterOptions.money_text(Market.cash(merchant))]
+	if not focus.is_empty():
+		_restore_focus(focus)
+
+
+## Onde estava o foco (lista, linha), se era um botão de uma das listas.
+func _focus_spot() -> Array:
+	var owner_c: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if not owner_c is Button:
+		return []
+	var row: Node = owner_c.get_parent()
+	for box: Control in [_goods, _bag]:
+		if row != null and row.get_parent() == box:
+			return [box, row.get_index()]
+	return []
+
+
+## Foco no botão ativo da mesma linha (ou de uma acima); sem nenhum, no Fechar.
+func _restore_focus(spot: Array) -> void:
+	var box: Control = spot[0]
+	var rows: Array[Node] = box.get_children()
+	var i: int = mini(int(spot[1]), rows.size() - 1)
+	while i >= 0:
+		for c: Node in rows[i].get_children():
+			if c is Button and not (c as Button).disabled:
+				(c as Button).grab_focus()
+				return
+		i -= 1
+	var close: Button = find_child("Close", true, false) as Button
+	if close != null:
+		close.grab_focus()
 
 
 ## O que está mexendo nos preços hoje, em palavras.

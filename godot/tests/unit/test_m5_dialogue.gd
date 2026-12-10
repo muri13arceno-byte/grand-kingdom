@@ -4,7 +4,7 @@ extends TestCase
 
 const KNOWN_HEADS: Array[String] = ["quest", "flag", "mem", "rel", "skill", "temp", "faith", "class",
 	"kingdom", "reason", "sex", "secret", "craft", "merit", "rank", "coins",
-	"rep", "season", "weather", "aberto", "noite"]
+	"rep", "season", "weather", "aberto", "noite", "cabe", "estoque"]
 
 
 func before_each() -> void:

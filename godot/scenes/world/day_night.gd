@@ -80,6 +80,13 @@ func snap() -> void:
 	refresh(0.0)
 
 
+## Saindo do jogo (título, criação): o cenário do menu volta sem neve, chuva nem cor de estação.
+func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set(&"season_tint", Color.WHITE)
+	RenderingServer.global_shader_parameter_set(&"snow_amount", 0.0)
+	RenderingServer.global_shader_parameter_set(&"wetness", 0.0)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if advance_time and not GameState.paused:

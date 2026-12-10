@@ -34,6 +34,8 @@ var orrin: PlayerModel
 ## Quem pode ver um furto: {"id", "node"} (a cena principal junta o pessoal do acampamento).
 var observers: Array[Dictionary] = []
 
+## Corpo da Gunilde na banca (some de noite junto com ela).
+var _gunilde_body: StaticBody3D
 var _look_i: int = 0
 var _look_timer: float = 3.0
 var _orrin_yaw: float = 0.0
@@ -124,6 +126,7 @@ func _update_schedule() -> void:
 	if open != gunilde.visible:
 		gunilde.visible = open
 		gunilde.position = GUNILDE_SPOT if open else GUNILDE_NIGHT
+		_gunilde_body.collision_layer = 4 if open else 0
 		if camp != null and camp.talkers.has("gunilde"):
 			camp.talkers["gunilde"]["name"] = "Gunilde" if open else "Gunilde (bater na carroça)"
 
@@ -290,7 +293,7 @@ func _build() -> void:
 	_cylinder(g, 0.03, 0.03, 2.6, ORRIN_SPOT + Vector3(0.9, 1.3, 0.9), Palette.TIMBER)
 	_cylinder(g, 0.0, 0.05, 0.3, ORRIN_SPOT + Vector3(0.9, 2.75, 0.9), Palette.STONE_DARK)
 	_solid_capsule(ORRIN_SPOT)
-	_solid_capsule(GUNILDE_SPOT)
+	_gunilde_body = _solid_capsule(GUNILDE_SPOT)
 	# Fogueira das levas: pedras, lenha e fogo.
 	var f: Vector3 = FIRE_SPOT
 	for i: int in 9:
@@ -430,7 +433,7 @@ func _solid_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3)
 	parent.add_child(body)
 
 
-func _solid_capsule(spot: Vector3) -> void:
+func _solid_capsule(spot: Vector3) -> StaticBody3D:
 	var body: StaticBody3D = StaticBody3D.new()
 	body.collision_layer = 4
 	body.collision_mask = 0
@@ -442,3 +445,4 @@ func _solid_capsule(spot: Vector3) -> void:
 	shape.shape = cap
 	body.add_child(shape)
 	add_child(body)
+	return body

@@ -22,6 +22,7 @@ const DATA: Dictionary = {
 		"ladrao": "Sabe que você roubou dos caixotes dela.",
 		"deu_falta": "Deu falta de coisa nos caixotes e está de olho em todo mundo.",
 		"acordou": "Você bateu na carroça dela no meio da noite.",
+		"desculpou": "Ouviu você prometer que não rouba mais.",
 	},
 	"nodes": {
 		"primeira": {
@@ -96,7 +97,8 @@ const DATA: Dictionary = {
 				{"text": "\"Ver as mercadorias.\"", "effects": [["abrir", "loja:gunilde", 0]]},
 				{"text": "\"Eu tinha fome, Gunilde.\"", "effects": [["rel", "gunilde", 1]],
 					"reply": "Todo mundo tem. Nem todo mundo rouba viúva."},
-				{"text": "\"Não vai acontecer de novo.\"", "effects": [["rep", "povo", 1]],
+				{"text": "\"Não vai acontecer de novo.\"", "requires": ["!mem:gunilde:desculpou"], "why": "Você já prometeu",
+					"effects": [["rep", "povo", 1], ["mem", "gunilde", "desculpou"]],
 					"reply": "Vamos ver."},
 				{"text": "Ir embora."},
 			],
@@ -104,11 +106,11 @@ const DATA: Dictionary = {
 		"fechado": {
 			"text": "(De dentro da carroça) Fechado! Volta quando o sol nascer. Quem bate na carroça de uma viúva no escuro quer apanhar.",
 			"choices": [
-				{"text": "\"Um pão, Gunilde. Pago o dobro.\"", "requires": ["coins>=2"],
-					"effects": [["moedas", "", -2], ["item", "pao", 1], ["rel", "gunilde", -1], ["mem", "gunilde", "acordou"]],
+				{"text": "\"Um pão, Gunilde. Pago o dobro.\"", "requires": ["coins>=2", "cabe:pao", "estoque:gunilde:pao"],
+					"effects": [["moedas", "", -2], ["item", "pao@gunilde", 1], ["rel", "gunilde", -1], ["mem", "gunilde", "acordou"]],
 					"reply": "...Pega. E some."},
-				{"text": "\"Tô com fome, Gunilde. Só um pão.\"", "requires": ["rep:povo>=10"],
-					"effects": [["item", "pao", 1], ["mem", "gunilde", "acordou"]],
+				{"text": "\"Tô com fome, Gunilde. Só um pão.\"", "requires": ["rep:povo>=10", "!flag:pao_fiado", "cabe:pao", "estoque:gunilde:pao"],
+					"effects": [["item", "pao@gunilde", 1], ["flag", "pao_fiado", true], ["mem", "gunilde", "acordou"]],
 					"reply": "Só porque falam bem de você. Amanhã você paga."},
 				{"text": "Bater de novo.", "effects": [["rel", "gunilde", -1], ["mem", "gunilde", "acordou"]],
 					"reply": "ORRIN!"},

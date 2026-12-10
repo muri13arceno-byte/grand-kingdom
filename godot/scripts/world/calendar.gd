@@ -119,7 +119,16 @@ static func sun_side(minute: float, day: int) -> float:
 ## Minutos até o próximo horário (0..1439) a partir de agora (sempre para frente; 0 vira um dia).
 static func minutes_until(now: float, target: float) -> float:
 	var d: float = fposmod(target - now, MINUTES_PER_DAY)
-	return d if d > 0.01 else MINUTES_PER_DAY
+	return d if d > 0.0001 else MINUTES_PER_DAY
+
+
+## Minutos até o próximo nascer do sol mais `after` minutos. Se o nascer de hoje
+## já passou, vale o de amanhã, com o sol da estação de amanhã.
+static func minutes_until_sunrise(now: float, day: int, after: float = 30.0) -> float:
+	var today: float = SUN_TIMES[season(day)].x + after
+	if now < today - 0.0001:
+		return today - now
+	return MINUTES_PER_DAY - now + SUN_TIMES[season(day + 1)].x + after
 
 
 ## Texto do diário/HUD: "Dia 3 do Outono, ano 1187".

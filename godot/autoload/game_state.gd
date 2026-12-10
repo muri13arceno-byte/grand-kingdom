@@ -329,6 +329,8 @@ func _new_day() -> void:
 	day += 1
 	year = START_YEAR + Calendar.years_passed(day)
 	Market.restock_all()
+	# A Gunilde dá no máximo um pão fiado por dia.
+	set_flag(&"pao_fiado", false)
 	# Furto que ninguém viu: no dia seguinte a vivandeira dá falta e o boato corre.
 	if get_flag(&"furto_pendente", false):
 		set_flag(&"furto_pendente", false)
@@ -457,7 +459,7 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	for k: StringName in rel:
 		relations[k] = clampi(rel[k], -10, 10)
 	var m: Variant = data.get("minute", Calendar.START_MINUTE)
-	minute = clampf(float(m), 0.0, Calendar.MINUTES_PER_DAY - 1.0) if m is int or m is float else Calendar.START_MINUTE
+	minute = fposmod(float(m), Calendar.MINUTES_PER_DAY) if m is int or m is float else Calendar.START_MINUTE
 	world_seed = _int(data.get("world_seed"), 1187)
 	market = Market.read_save(data.get("market", {}))
 	soldo_owed = maxi(_int(data.get("soldo_owed"), 0), 0)

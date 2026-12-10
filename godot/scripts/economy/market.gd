@@ -39,6 +39,8 @@ const SELL_BASE: float = 0.4
 const SELL_PER_SKILL: float = 0.002
 ## Desconto máximo na compra por Comércio (100 de Comércio = −25%).
 const BUY_SKILL_DISCOUNT: float = 0.0025
+## Desconto de quem pechinchou bem (memória "pechinchou" da vendedora).
+const BARGAIN_DISCOUNT: float = 0.1
 ## Fração do que falta que volta ao estoque e à bolsa a cada dia.
 const RESTOCK_RATE: float = 0.34
 
@@ -104,6 +106,9 @@ static func buy_price(id: StringName, item_id: StringName) -> int:
 	p *= scarcity(normal, stock(id, item_id))
 	p *= Factions.price_mult(spec["faction"])
 	p *= 1.0 - BUY_SKILL_DISCOUNT * int(GameState.skills.get(&"comercio", 0))
+	# Pechincha que deu certo: preço de amigo para sempre com essa vendedora.
+	if GameState.remembers(StringName(id), "pechinchou"):
+		p *= 1.0 - BARGAIN_DISCOUNT
 	return maxi(1, roundi(p))
 
 
@@ -118,13 +123,17 @@ static func sell_price(id: StringName, entry: Dictionary) -> int:
 	p *= region_mult(spec["region"], item.price_category(), Calendar.season(GameState.day))
 	# O que ela já vende: quanto mais tem, menos paga. O resto ela paga como coisa de segunda mão.
 	if goods.has(item.id):
-		p /= scarcity(int(goods[item.id]), stock(id, item.id))
+		p *= scarcity(int(goods[item.id]), stock(id, item.id))
 	else:
 		p *= 0.8
 	p *= minf(SELL_BASE + SELL_PER_SKILL * int(GameState.skills.get(&"comercio", 0)), 0.65)
 	p /= Factions.price_mult(spec["faction"])
 	p *= Inventory.entry_condition(entry) if item.has_durability() else 1.0
-	return maxi(0, floori(p))
+	var offer: int = maxi(0, floori(p))
+	# Nunca paga mais do que cobra: comprar e revender na hora não dá lucro.
+	if goods.has(item.id):
+		offer = mini(offer, maxi(buy_price(id, item.id) - 1, 0))
+	return offer
 
 
 ## Compra uma unidade. "" = deu certo; senão o motivo.
