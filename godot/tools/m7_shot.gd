@@ -113,9 +113,10 @@ func _run() -> void:
 	# 5. Argolas: pela câmera do jogo, com a mira da ponta da lança.
 	horse.global_position = Vector3(lane_x.x - 0.8, 0.05, r_lane)
 	horse.rotation.y = PI * 0.5
-	horse.speed = HorseRules.target_speed(HorseRules.Gait.TROT)
-	horse.selected_gait = HorseRules.Gait.TROT
+	horse.speed = HorseRules.target_speed(HorseRules.Gait.CANTER)
+	horse.selected_gait = HorseRules.Gait.CANTER
 	player.couching = true
+	player.couch = 1.0
 	var rig: CameraRig = player.get_camera_rig()
 	rig.rotation.y = horse.rotation.y + PI
 	rig.pitch = deg_to_rad(-10.0)
@@ -178,7 +179,8 @@ func _ride_until(horse: Horse, x: float, rig: CameraRig = null) -> void:
 			rig.rotation.y = horse.rotation.y + PI
 		await physics_frame
 		n += 1
-	if n >= 900:
+	if horse.global_position.x < x:
+		_failed = true
 		printerr("O cavalo não chegou em x=%.1f (parou em %.1f)" % [x, horse.global_position.x])
 
 
@@ -197,6 +199,9 @@ func _physics(n: int) -> void:
 
 
 func _save(file: String) -> void:
+	if _failed:
+		printerr("Pulando %s: um passo anterior falhou." % file)
+		return
 	var path: String = _out.path_join(file)
 	var err: Error = root.get_viewport().get_texture().get_image().save_png(path)
 	if err != OK:

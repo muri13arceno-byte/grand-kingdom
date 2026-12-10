@@ -139,7 +139,13 @@ static func on_quintain(clean: bool) -> void:
 		_count(&"sela_quintana")
 
 
-static func on_ring() -> void:
+## index = qual das três argolas. Cada uma conta uma vez só para a missão;
+## levar a mesma de novo é só treino.
+static func on_ring(index: int) -> void:
+	var seen: StringName = StringName("sela_argola_%d" % index)
+	if GameState.get_flag(seen, false):
+		return
+	GameState.set_flag(seen, true)
 	_count(&"sela_argolas")
 
 

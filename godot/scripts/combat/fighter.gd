@@ -515,6 +515,11 @@ func _take(amount: float, stagger: float) -> void:
 	_set_state(State.STAGGER)
 
 
+## Gasto de fôlego vindo de fora (lança abaixada): também segura a recuperação.
+func spend_stamina(amount: float) -> void:
+	_spend(amount)
+
+
 func _spend(amount: float) -> void:
 	stamina = maxf(stamina - amount, 0.0)
 	_since_spend = 0.0

@@ -393,7 +393,7 @@ func _pose_leg(leg: String, q: float, duty: float, swing: float) -> void:
 		var s2: float = (q - duty) / (1.0 - duty)
 		var e: float = s2 * s2 * (3.0 - 2.0 * s2)
 		upper = lerpf(swing, -swing, e)
-		bend = sin(s2 * PI) * (0.9 + swing * 0.8)
+		bend = sin(s2 * PI) * (0.9 + swing * 0.8) * clampf(_move, 0.0, 1.0)
 	# Parado: patas retas, a traseira um pouco para frente.
 	var rest_upper: float = 0.0 if front else -0.08
 	var rest_lower: float = 0.0 if front else 0.14

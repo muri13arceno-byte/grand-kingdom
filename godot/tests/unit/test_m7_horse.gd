@@ -312,12 +312,23 @@ func test_rings_and_quintain_finish_the_lessons() -> void:
 	var horse: Horse = await _mounted(main)
 	check(player.swap_lance(), "X põe a lança na mão")
 	check(player.has_lance(), "lança equipada")
-	# Uma passada a trote pela pista das argolas, lança abaixada.
+	# A trote a lança não abaixa: só a galope.
 	horse.global_position = Vector3(TiltYard.LANE_X.x - 0.8, 0.05, TiltYard.RING_LANE_Z)
 	horse.rotation.y = PI * 0.5
 	horse.selected_gait = HorseRules.Gait.TROT
 	horse.speed = HorseRules.target_speed(HorseRules.Gait.TROT)
 	player.start_couch()
+	check(not player.couching, "a trote a lança não abaixa")
+	# Uma passada a galope pela pista das argolas, lança abaixada.
+	horse.selected_gait = HorseRules.Gait.CANTER
+	horse.speed = HorseRules.target_speed(HorseRules.Gait.CANTER)
+	player.start_couch()
+	check(player.couching, "a galope abaixa")
+	# Abaixar leva meio segundo: volta para o começo da pista já de lança baixa.
+	for i: int in 40:
+		await tree.physics_frame
+	horse.global_position = Vector3(TiltYard.LANE_X.x - 0.8, 0.05, TiltYard.RING_LANE_Z)
+	player.set(&"_tip_valid", false)
 	var n: int = 0
 	while horse.global_position.x < TiltYard.RING_XS[2] + 1.0 and n < 600:
 		await tree.physics_frame
@@ -327,6 +338,8 @@ func test_rings_and_quintain_finish_the_lessons() -> void:
 	var tasks: Array[Dictionary] = QuestBook.tasks("licoes_de_sela")
 	check(tasks[1]["done"], "diário marca as argolas")
 	check(not tasks[0]["done"], "a quintana ainda falta")
+	QuestBook.on_ring(0)
+	check_eq(int(GameState.get_flag(&"sela_argolas", 0)), 3, "a mesma argola de novo não conta:")
 	# Três acertos em cheio na quintana.
 	for i: int in 3:
 		tilt.quintain.hit(0.02, 8.0)
@@ -402,6 +415,12 @@ func test_cannot_duel_or_talk_on_horseback() -> void:
 	horse.global_position = yard.dagan.global_position + Vector3(1.5, 0, 0)
 	await _frames(3)
 	check(not yard.can_challenge(), "montado não duela")
+	player.dismount()
+	# No meio de uma luta não dá para subir no cavalo.
+	player.in_fight = true
+	check(not player.mount_horse(horse), "em luta não monta")
+	player.in_fight = false
+	check(player.mount_horse(horse), "fora da luta monta")
 	player.dismount()
 
 

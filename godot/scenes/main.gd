@@ -411,7 +411,7 @@ func _build_combat() -> void:
 	_hud.setup(_player)
 	_yard.setup(_player)
 	_yard.line.connect(_hud.show_line)
-	_yard.prompt_changed.connect(_hud.set_prompt)
+	_yard.prompt_changed.connect(_hud.set_source_prompt.bind(&"patio"))
 	_yard.score_changed.connect(_hud.set_score)
 	_yard.duel_started.connect(func() -> void: _hud.set_enemy(_yard.dagan.fighter))
 	_yard.duel_finished.connect(func(_r: String) -> void: _hud.set_enemy(null))
@@ -427,7 +427,7 @@ func _build_combat() -> void:
 	# M5: acampamento, conversas, diário e as regras das primeiras lições.
 	_camp.setup(_player)
 	_camp.line.connect(_hud.show_line)
-	_camp.prompt_changed.connect(_hud.set_prompt)
+	_camp.prompt_changed.connect(_hud.set_source_prompt.bind(&"acampamento"))
 	_camp.talk_requested.connect(func(id: String) -> void: open_dialogue(id))
 	_camp.fight_started.connect(func(title: String, foes: Array[Fighter]) -> void:
 		_hud.set_brawl(foes, title)

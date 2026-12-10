@@ -265,21 +265,21 @@ func desired_pose() -> Array:
 		var dir: Vector3 = (lance_target - (LANCE_COUCH_HAND * _scale + Vector3(0, body_drop, 0))).normalized()
 		var c: float = couch * couch * (3.0 - 2.0 * couch)
 		return [(LANCE_GUARD[0] as Vector3).lerp(LANCE_COUCH_HAND, c),
-				(LANCE_GUARD[1] as Vector3).normalized().slerp(dir, c), Vector2(0.0, 0.1 * c)]
+				_slerp((LANCE_GUARD[1] as Vector3).normalized(), dir, c), Vector2(0.0, 0.1 * c)]
 	match f.state:
 		Fighter.State.WINDUP:
 			var w: Array = WINDUP[f.attack_dir]
-			return [(GUARD[0] as Vector3).lerp(w[0], e), (GUARD[1] as Vector3).slerp((w[1] as Vector3).normalized(), e),
+			return [(GUARD[0] as Vector3).lerp(w[0], e), _slerp(GUARD[1], (w[1] as Vector3).normalized(), e),
 					Vector2.ZERO.lerp(TWIST_WINDUP[f.attack_dir], e)]
 		Fighter.State.RELEASE:
 			var w: Array = WINDUP[f.attack_dir]
 			var s: Array = STRIKE[f.attack_dir]
 			var r: float = 1.0 - pow(1.0 - t, 3.0)
-			return [(w[0] as Vector3).lerp(s[0], r), (w[1] as Vector3).normalized().slerp((s[1] as Vector3).normalized(), r),
+			return [(w[0] as Vector3).lerp(s[0], r), _slerp((w[1] as Vector3).normalized(), (s[1] as Vector3).normalized(), r),
 					(TWIST_WINDUP[f.attack_dir] as Vector2).lerp(TWIST_STRIKE[f.attack_dir], r)]
 		Fighter.State.RECOVER:
 			var s: Array = STRIKE[f.attack_dir]
-			return [(s[0] as Vector3).lerp(GUARD[0], e), (s[1] as Vector3).normalized().slerp((GUARD[1] as Vector3).normalized(), e),
+			return [(s[0] as Vector3).lerp(GUARD[0], e), _slerp((s[1] as Vector3).normalized(), (GUARD[1] as Vector3).normalized(), e),
 					(TWIST_STRIKE[f.attack_dir] as Vector2).lerp(Vector2.ZERO, e)]
 		Fighter.State.BLOCK:
 			# Com escudo, quem bloqueia é o escudo; a espada fica em guarda.
@@ -305,7 +305,7 @@ func _apply(delta: float) -> void:
 	var fast: bool = fighter.state in [Fighter.State.RELEASE, Fighter.State.STAGGER]
 	var k: float = 1.0 if delta <= 0.0 else 1.0 - exp(-(40.0 if fast else 18.0) * delta)
 	_hand_pos = _hand_pos.lerp(pose[0], k)
-	_blade = _blade.slerp((pose[1] as Vector3).normalized(), k)
+	_blade = _slerp(_blade, (pose[1] as Vector3).normalized(), k)
 	_twist_now = _twist_now.lerp(pose[2], k)
 	# Segurar o golpe armado treme um pouco (o braço cansa).
 	_shake = fighter.hold_amount()
@@ -352,3 +352,11 @@ static func _blade_basis(dir: Vector3) -> Basis:
 	var x: Vector3 = ref.cross(y).normalized()
 	var z: Vector3 = x.cross(y).normalized()
 	return Basis(x, y, z)
+
+
+## slerp que não reclama com vetores quase iguais (o eixo da rotação sai
+## impreciso e o Godot acusa "axis must be normalized").
+static func _slerp(a: Vector3, b: Vector3, w: float) -> Vector3:
+	if a.normalized().dot(b.normalized()) > 0.9995:
+		return a.lerp(b, w)
+	return a.slerp(b, w)

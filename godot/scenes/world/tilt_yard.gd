@@ -60,7 +60,7 @@ func _ready() -> void:
 		r.name = "Argola%d" % rings.size()
 		add_child(r)
 		r.global_position = Vector3(x, 0.0, RING_LANE_Z - Player.LANCE_LEFT - RingPost.ARM)
-		r.taken.connect(_on_ring)
+		r.taken.connect(_on_ring.bind(rings.size()))
 		rings.append(r)
 
 
@@ -167,13 +167,13 @@ func _on_quintain(clean: bool, _accuracy: float) -> void:
 		line.emit("Bertram", "Torto! Olha o saco!", 2.0)
 
 
-func _on_ring() -> void:
+func _on_ring(index: int) -> void:
 	if _pass_timer <= 0.0:
 		_pass_rings = 0
 	_pass_rings += 1
 	_pass_timer = 4.0
 	if GameState.quest_state("licoes_de_sela") == "ativa":
-		QuestBook.on_ring()
+		QuestBook.on_ring(index)
 	var text: String = "Argola!"
 	if _pass_rings == rings.size():
 		text = "As três numa passada só! Nem o Sir Aldo."

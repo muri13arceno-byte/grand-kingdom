@@ -286,8 +286,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	# Soltar o bloqueio com o jogo pausado não chega aqui: confere ao voltar.
-	if what == NOTIFICATION_UNPAUSED and fighter != null and fighter.is_blocking() 			and not Input.is_action_pressed(&"block"):
-		fighter.stop_block()
+	if what == NOTIFICATION_UNPAUSED and fighter != null and not Input.is_action_pressed(&"block"):
+		if fighter.is_blocking():
+			fighter.stop_block()
+		if couching:
+			stop_couch()
 
 
 ## Soma um movimento à mira e atualiza a direção escolhida.
@@ -383,7 +386,8 @@ func _montaria() -> int:
 
 ## Sobe no cavalo. false = não deu (já montado, caído, em luta).
 func mount_horse(h: Horse) -> bool:
-	if h == null or mount != null or h.is_ridden() or fighter.is_down() or frozen:
+	if h == null or mount != null or h.is_ridden() or fighter.is_down() or frozen \
+			or in_fight or lock_target != null:
 		return false
 	if crouching:
 		set_crouching(false)
@@ -419,6 +423,9 @@ func dismount(fall: bool = false) -> void:
 	fighter.reach_bonus = 0.0
 	fighter.mount_velocity = Vector3.ZERO
 	_model.set_riding(false)
+	if _poser != null:
+		_poser.body_drop = 0.0
+		_poser.couch = 0.0
 	_rig.position.y = RIG_Y
 	_rig.extra_length = 0.0
 	_shape.disabled = false
@@ -439,6 +446,9 @@ func dismount(fall: bool = false) -> void:
 ## Botão direito montado com lança: abaixa a lança para a carga (escolha 3A).
 func start_couch() -> void:
 	if mount == null or not has_lance() or fighter.stamina < CombatRules.MIN_TO_ACT:
+		return
+	if absf(mount.speed) < HorseRules.CHARGE_MIN_SPEED:
+		notice.emit("A lança só abaixa a galope.")
 		return
 	fighter.cancel_attack()
 	couching = true
@@ -527,9 +537,11 @@ func drive_mounted(delta: float, steer: float, back: bool, spur: bool) -> void:
 func _update_couch(delta: float) -> void:
 	if couching and has_lance():
 		couch = minf(couch + delta / HorseRules.COUCH_TIME, 1.0)
-		fighter.stamina = maxf(fighter.stamina - HorseRules.COUCH_DRAIN * delta, 0.0)
-		fighter.stamina_changed.emit(fighter.stamina, fighter.max_stamina)
-		if fighter.stamina <= 0.5:
+		fighter.spend_stamina(HorseRules.COUCH_DRAIN * delta)
+		if mount != null and absf(mount.speed) < HorseRules.CHARGE_MIN_SPEED * 0.8:
+			couching = false
+			notice.emit("Devagar demais: a lança sobe.")
+		elif fighter.stamina <= 0.5:
 			couching = false
 			notice.emit("O braço não aguenta mais a lança abaixada.")
 	else:

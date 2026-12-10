@@ -170,8 +170,23 @@ func show_line(speaker: String, text: String, seconds: float) -> void:
 	_sub_timer = seconds
 
 
+## Cada fonte (acampamento, pátio) manda só quando o texto dela muda; a dica
+## mostra a primeira que tem algo, para uma vazia não apagar a outra.
+var _prompts: Dictionary[StringName, String] = {}
+
+
 func set_prompt(text: String) -> void:
 	_prompt.text = text
+
+
+func set_source_prompt(text: String, source: StringName) -> void:
+	_prompts[source] = text
+	var shown: String = ""
+	for t: String in _prompts.values():
+		if not t.is_empty():
+			shown = t
+			break
+	_prompt.text = shown
 
 
 func show_flash(text: String, color: Color = COL_AIM) -> void:
