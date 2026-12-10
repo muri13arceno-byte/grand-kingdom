@@ -351,7 +351,9 @@ func test_save_in_encounter_reopens_it() -> void:
 	var j: Journey = main.get_node("Journey")
 	GameState.road = {"a": &"vau_cinzento", "b": &"marco_velho", "f": 0.5, "dest": &"marco_velho"}
 	j.enter_region(WorldMap.ROAD)
+	GameState.coins = 40
 	j._start_encounter(Encounters.make("desertores", &"vau_cinzento", &"marco_velho", 0.5))
+	GameState.coins = 4
 	var d: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
 	var sheet: CharacterSheet = GameState.sheet
 	GameState.reset()
@@ -360,6 +362,7 @@ func test_save_in_encounter_reopens_it() -> void:
 	j.choosing = false
 	j.resume_encounter()
 	check(j.choosing and j.encounter.get("kind") == "desertores", "ao carregar, volta para a mesma decisão")
+	check_eq(int(j.encounter["toll"]), 20, "com o mesmo pedágio de antes")
 
 
 func test_mounted_road_fight_and_fall_after_win() -> void:

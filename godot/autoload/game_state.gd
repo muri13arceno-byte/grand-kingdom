@@ -535,6 +535,9 @@ static func _read_road(v: Variant) -> Dictionary:
 	var out: Dictionary = {"a": a, "b": b, "f": clampf(float(f), 0.0, 1.0) if f is int or f is float else 0.5, "dest": dest}
 	if Encounters.KINDS.has(str(d.get("enc", ""))):
 		out["enc"] = str(d["enc"])
+		var toll: Variant = d.get("toll")
+		if toll is int or toll is float:
+			out["toll"] = clampi(int(toll), 0, 30)
 	return out
 
 

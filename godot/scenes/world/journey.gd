@@ -304,6 +304,7 @@ func _start_encounter(enc: Dictionary) -> void:
 	# O save lembra do encontro em aberto: carregar volta para a mesma decisão.
 	if not GameState.road.is_empty():
 		GameState.road["enc"] = String(enc["kind"])
+		GameState.road["toll"] = int(enc["toll"])
 	if player != null:
 		player.global_position = spawn_point()
 	encounter_opened.emit(enc)
@@ -314,7 +315,11 @@ func resume_encounter() -> void:
 	var r: Dictionary = GameState.road
 	if GameState.region != WorldMap.ROAD or r.is_empty() or not r.has("enc"):
 		return
-	_start_encounter(Encounters.make(String(r["enc"]), r["a"], r["b"], float(r["f"])))
+	var enc: Dictionary = Encounters.make(String(r["enc"]), r["a"], r["b"], float(r["f"]))
+	# O pedágio é o que foi pedido na hora (a bolsa pode ter mudado depois).
+	if r.has("toll"):
+		enc["toll"] = int(r["toll"])
+	_start_encounter(enc)
 
 
 ## Escolha no encontro. Retorna o resultado (Encounters.resolve) e já começa a
@@ -335,6 +340,7 @@ func choose(choice: String) -> Dictionary:
 	elif res.get("done", false):
 		choosing = false
 		GameState.road.erase("enc")
+		GameState.road.erase("toll")
 	return res
 
 
@@ -351,6 +357,7 @@ func _on_fight_finished(result: String) -> void:
 	var enc: Dictionary = encounter
 	encounter = {}
 	GameState.road.erase("enc")
+	GameState.road.erase("toll")
 	var text: String = ""
 	match result:
 		"venceu":
