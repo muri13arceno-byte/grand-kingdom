@@ -181,6 +181,16 @@ func add_talker(id: String, display: String, node: Node3D) -> void:
 		_models.append(node as PlayerModel)
 
 
+## Tira alguém da lista (M8: gente de outra região, ao sair dela).
+func remove_talker(id: String) -> void:
+	if not talkers.has(id):
+		return
+	var node: Node3D = talkers[id]["node"]
+	talkers.erase(id)
+	if node is PlayerModel:
+		_models.erase(node)
+
+
 func _talker_model(id: String, display: String, sheet: CharacterSheet, spot: Vector3, yaw: float) -> void:
 	var m: PlayerModel = PlayerModel.new()
 	m.name = display.replace(" ", "")

@@ -26,6 +26,9 @@ var stamina: float = HorseRules.STAMINA_MAX
 var montaria: int = 0
 ## Quanto virou no último quadro (rad/s, + = esquerda).
 var turn_speed: float = 0.0
+## M8: cavalo próprio. Velocidade (multiplica a da marcha) e fôlego (divide o gasto).
+var speed_mult: float = 1.0
+var stamina_mult: float = 1.0
 
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _warned_tired: bool = false
@@ -91,7 +94,7 @@ func drive(delta: float, steer: float, back: bool, spur: bool) -> void:
 		notice.emit("%s cansou: só trota até recuperar o fôlego." % horse_name)
 	if stamina > HorseRules.TIRED * 2.0:
 		_warned_tired = false
-	var target: float = HorseRules.target_speed(gait, montaria)
+	var target: float = HorseRules.target_speed(gait, montaria) * speed_mult
 	if selected_gait == HorseRules.Gait.HALT and back and speed <= 0.05:
 		target = -HorseRules.BACK_SPEED
 	speed = HorseRules.approach_speed(speed, target, delta, montaria)
@@ -102,7 +105,10 @@ func drive(delta: float, steer: float, back: bool, spur: bool) -> void:
 	turn_speed = -steer * rate
 	rotate_y(turn_speed * delta)
 	var used: int = gait if absf(speed) > 0.1 else HorseRules.Gait.HALT
+	var before: float = stamina
 	stamina = HorseRules.tick_stamina(stamina, used, delta, montaria)
+	if stamina < before:
+		stamina = before - (before - stamina) / maxf(stamina_mult, 0.3)
 	stamina_changed.emit(stamina, HorseRules.STAMINA_MAX)
 	_move(delta)
 	if gait != prev_gait:

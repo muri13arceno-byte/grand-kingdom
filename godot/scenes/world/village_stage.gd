@@ -24,6 +24,8 @@ func _ready() -> void:
 	_no_grass.append(Rect2(-7.2, 14.4, 4.4, 3.8))  # mesa do frei (levas_camp.gd)
 	_no_grass.append(Rect2(7.0, 17.5, 9.0, 8.0))  # banca da Gunilde (camp_life.gd)
 	_no_grass.append(Rect2(-13.0, 27.0, 4.0, 4.0))  # fogueira (camp_life.gd)
+	_no_grass.append(Rect2(-54.0, 6.0, 19.0, 12.5))  # curral do Yesun (horse_corral.gd)
+	_no_grass.append(Rect2(8.0, 32.0, 4.0, 4.0))  # amarra do cavalo próprio (journey.gd)
 	_build_grass()
 	_build_trees()
 	_build_hills()
@@ -447,6 +449,8 @@ func _build_trees() -> void:
 			continue  # acampamento das levas (levas_camp.gd)
 		if p.x > 4.0 and p.x < 18.0 and p.z > 15.0 and p.z < 32.0:
 			continue  # banca da Gunilde e posto do guarda (camp_life.gd)
+		if p.x > -58.0 and p.x < -32.0 and p.z > 2.0 and p.z < 22.0:
+			continue  # curral do Yesun (horse_corral.gd)
 		var s: float = _rng.randf_range(0.8, 1.3)
 		var leaf: Color = Palette.LEAF.lerp(Palette.GRASS_LIGHT, _rng.randf_range(0.0, 0.4))
 		var trunk: MeshInstance3D = _cylinder(g, 0.2 * s, 0.38 * s, 2.8 * s, p + Vector3(0, 1.4 * s, 0), Palette.WOOD, 10)

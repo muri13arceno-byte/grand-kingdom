@@ -26,7 +26,7 @@ Universo original: **Crônicas de Aço** — Ano 1187 da Chama, Valdória contra
 1. Abra o Godot 4.7.2 e importe `godot/project.godot`.
 2. Aperte F5. Abre a tela de título: **Novo jogo** leva à criação de personagem (11 etapas); **Continuar/Carregar** abre um save.
 
-Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **E** interagir · **Esc** menu (continuar, salvar, voltar ao título). A cavalo: **W/S** sobem e descem a marcha · **A/D** rédeas · **Shift** esporas · **clique direito** abaixa a lança · **X** troca espada e lança · **E** parado desce. Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
+Controles: **WASD** andar · **Shift** correr · **C** agachar · **Espaço** pular · **V** trocar câmera · **E** interagir · **Esc** menu (continuar, salvar, voltar ao título) · **M** mapa de viagem. A cavalo: **W/S** sobem e descem a marcha · **A/D** rédeas · **Shift** esporas · **clique direito** abaixa a lança · **X** troca espada e lança · **E** parado desce. Controle: analógicos, clique do analógico esquerdo corre, direito agacha.
 
 Combate: **mexa o mouse** para escolher a direção (cima, baixo, esquerda, direita) · **clique esquerdo** ataca (segure para armar mais forte) · **clique direito** bloqueia o lado escolhido · **F** chuta. Controle: RB ataca, LB bloqueia, Y chuta, analógico direito escolhe a direção no duelo. O duelo de treino é com o Mestre Dagan, no pátio à esquerda da estrada (**E** perto dele).
 

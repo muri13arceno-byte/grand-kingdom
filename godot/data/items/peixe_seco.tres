@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"peixe_seco"
+display_name = "Peixe seco"
+description = "Peixe do Vau Cinzento, salgado e seco ao vento. Dura a marcha inteira."
+kind = 6
+weight = 0.3
+value = 2
+max_durability = 0
+stackable = true
+food_health = 10
+food_stamina = 18
+color = Color(0.72, 0.62, 0.42, 1)

@@ -13,6 +13,8 @@ uniform float road_amp = 6.0;
 uniform float road_freq = 0.035;
 uniform float road_z_min = -170.0;
 uniform float road_z_max = 44.0;
+// M8: regiões ficam longe da origem; a estrada delas passa pelo centro delas.
+uniform vec2 road_origin = vec2(0.0, 0.0);
 
 varying vec3 v_world;
 
@@ -44,7 +46,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = v_world.xz;
+	vec2 p = v_world.xz - road_origin;
 	float n = fbm(p * 0.09);
 	float fine = vnoise(p * 0.7);
 	// Grama: manchas grandes escuras/claras com borda macia (pintado à mão).

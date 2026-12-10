@@ -107,6 +107,14 @@ func count(id: StringName) -> int:
 	return total
 
 
+## Primeira entrada com esse id (-1 = não tem).
+func find_uid(id: StringName) -> int:
+	for e: Dictionary in entries:
+		if e["id"] == String(id):
+			return int(e["uid"])
+	return -1
+
+
 ## Tira n de uma entrada (gasta uma atadura, larga um item). Desequipa se sumir.
 func remove(uid: int, n: int = 1) -> bool:
 	for i: int in entries.size():

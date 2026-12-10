@@ -12,6 +12,10 @@ const SOURCES: Array[Script] = [
 	preload("res://data/dialogues/gunilde.gd"),
 	preload("res://data/dialogues/orrin.gd"),
 	preload("res://data/dialogues/bertram.gd"),
+	preload("res://data/dialogues/yesun.gd"),
+	preload("res://data/dialogues/hanne.gd"),
+	preload("res://data/dialogues/corvin.gd"),
+	preload("res://data/dialogues/haskel.gd"),
 ]
 
 ## Lembranças de NPCs sem conversa própria (ou comuns a todos).

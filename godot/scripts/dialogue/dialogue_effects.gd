@@ -19,7 +19,8 @@ const NPC_NAMES: Dictionary[String, String] = {
 	"frei_odo": "Frei Odo", "gamell": "Sargento Gamell", "tibald": "Cabo Tibald",
 	"wim": "Wim", "ansel": "Ansel", "edric": "Sir Edric", "dagan": "Mestre Dagan",
 	"pell": "os irmãos Pell", "curandeira": "a curandeira", "gunilde": "Gunilde", "orrin": "o Guarda Orrin",
-	"bertram": "Bertram",
+	"bertram": "Bertram", "yesun": "Mestre Yesun", "hanne": "Hanne", "corvin": "Corvin",
+	"haskel": "o Intendente Haskel",
 }
 
 

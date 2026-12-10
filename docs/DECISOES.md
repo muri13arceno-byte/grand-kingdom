@@ -125,3 +125,17 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Cavalo (`HorseModel`) feito todo por código, com animação de passo/trote/galope por tabela de fases; cavaleiro usa a animação "Driving" do pacote UAL já aprovado e um modificador de esqueleto (`RidePose`) que abre as pernas na sela.
   - Lança de freixo: alcance 2,6, peso 3,5 kg, 60 de durabilidade, valor 40. Tecla nova: X (trocar espada/lança).
   - Sem conversa, duelo, briga ou dormir em cima do cavalo.
+
+## 2026-12-10 — M8 Estrada para o leste
+- **Escolhas de Claude pelas opções recomendadas (o usuário pode trocar):** mapa de viagem em pergaminho 2D na tecla M, com exércitos andando e o tempo passando na viagem (alternativa: mapa 3D em miniatura); 3 regiões novas feitas por código mais um trecho de estrada para os encontros (alternativa: uma região só, mais detalhada); ordens geradas num quadro ao lado do sargento (alternativa: cada NPC pede ordens na conversa); cavalo próprio comprado do Mestre Yesun num curral a oeste do pátio, com troca (alternativa: feira de cavalos no Vau Cinzento, ou o Bertram vender o Castanho a prazo); viajar de qualquer lugar pelo M (alternativa: só pelo marco da estrada).
+- **Decidido por Claude (pode mudar):**
+  - Mapa em `WorldMap` (`godot/scripts/travel/world_map.gd`). Estradas: Aldermarch–Vau 24 km (perigo 0,12), Vau–Marco 30 km (0,34, mata), Marco–Acampamento 32 km (0,30, fronteira). A pé 4 km/h; a cavalo 7 km/h × velocidade do cavalo. Caminho por Dijkstra.
+  - Exércitos: cerco de Konrad parado em Tornemor; batedores de Graumark rodando Acampamento–Marco–Vau a cada 5 dias; coluna de Valdória Aldermarch–Acampamento a cada 8 dias. Batedores a menos de 70 px do trecho somam +0,25 de perigo; noite ×1,3.
+  - Encontros em `Encounters`: chance = perigo × (horas/7, entre 0,3 e 1,5), ×0,75 a cavalo, no máximo 90%. Sorteio fixo pela semente, dia, meia hora e trecho. Pedágio = metade da bolsa (3 a 30 cobres). Fugir: a pé 30% (+Furtividade), a cavalo 80% × velocidade (−25% contra batedores). Ameaçar e se esconder usam Fala e Furtividade (50% quando a habilidade iguala a dificuldade).
+  - Perder a luta da estrada (GDD, decisão 16): acorda com 25% de vida, sem a bolsa; bandidos levam o item mais valioso não equipado, desertores levam a comida.
+  - Ordens em `Orders`: 3 por período de 2 dias, sorteadas pela semente. Despacho: 4 + 0,25 cobre/km, prazo pelo tempo a pé ×2. Mantimentos: 3 a 6 de pão, carne seca ou peixe seco, paga 1,5× o preço local + 4. Caça: 15 a 25 cobres, o trecho força o encontro com bandidos. Entregar dá +1 mérito e +2 (caça +3) de reputação com a companhia; perder o prazo −1 mérito e −2.
+  - Ausência: alistado, mais de 2 dias fora de Aldermarch sem ordem ativa custa −1 mérito e −2 com a companhia por dia.
+  - Cavalos em `HorseMarket`: pangaré ~95, rocim ~200, palafrém ~420, corcel de guerra ~4200 cobres (±10%), 4 por semana com pelagens diferentes. Comércio dá −0,2% por ponto. Troca paga 45% do preço. Arreio de couro simples (o azul de Valdória é só da companhia).
+  - Regiões montadas longe de Aldermarch na mesma cena (Vau em x=1000, Marco 2000, Acampamento 3000, estrada 4000); Aldermarch some quando se está fora. Gente nova feita com a ficha (`CharacterSheet`): Hanne, Brannoc, Corvin, Ulf, Haskel, Lenz, Yesun, bandidos e batedores (roupas novas só de NPC: bandido e Graumark).
+  - Save: campos novos opcionais (`region`, `road`, `orders`, `own_horse`, `away_days`), sem mudar a versão. Save antigo começa em Aldermarch.
+  - Itens novos: peixe seco e despacho selado. Tecla nova: M (mapa).

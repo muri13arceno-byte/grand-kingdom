@@ -45,6 +45,16 @@ var world_seed: int = 1187
 var market: Dictionary = {}
 ## Soldo que a Coroa ficou devendo (atrasos).
 var soldo_owed: int = 0
+## M8: onde o jogador está (WorldMap.PLACES), o encontro da estrada em que
+## parou ({"a", "b", "f", "dest"}; vazio = não está na estrada), ordens geradas,
+## o cavalo próprio ({} = não tem) e dias seguidos fora do Pátio sem ordem.
+var region: StringName = &"aldermarch"
+var road: Dictionary = {}
+var orders: Array[Dictionary] = []
+var own_horse: Dictionary = {}
+var away_days: int = 0
+## Dias fora do Pátio sem ordem até contar como falta.
+const AWAY_GRACE: int = 2
 
 
 func reset() -> void:
@@ -72,6 +82,11 @@ func reset() -> void:
 	world_seed = 1187
 	market.clear()
 	soldo_owed = 0
+	region = &"aldermarch"
+	road.clear()
+	orders.clear()
+	own_horse.clear()
+	away_days = 0
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -338,6 +353,8 @@ func _new_day() -> void:
 		Factions.change(&"povo", -1)
 	_pay_soldo()
 	_bed_tax()
+	Orders.on_new_day()
+	_check_absence()
 	EventBus.day_started.emit(day)
 	if season() != old_season:
 		EventBus.season_changed.emit(season())
@@ -381,6 +398,18 @@ func _bed_tax() -> void:
 		EventBus.world_notice.emit("Sem dois cobres para o Tibald: esta semana sua cama é a lama.")
 
 
+## Alistado longe do Pátio sem ordem: a partir do segundo dia é falta.
+func _check_absence() -> void:
+	if not has_flag(&"alistado") or region == &"aldermarch" or not Orders.active().is_empty():
+		away_days = 0
+		return
+	away_days += 1
+	if away_days >= AWAY_GRACE:
+		add_merit(-1)
+		Factions.change(&"companhia", -2)
+		EventBus.world_notice.emit("Faltou à chamada no Pátio. O sargento anotou, e o Tibald espalhou.")
+
+
 ## Pode dormir no barracão (pagou a taxa, ou resolveu a história com o Tibald).
 func has_bed() -> bool:
 	if has_flag(&"tibald_punido") or quest_state("taxa_de_cama") == "feita":
@@ -407,6 +436,8 @@ func to_dict() -> Dictionary:
 		"rank": rank, "merit": merit,
 		"npc_memory": _str_keys(npc_memory), "relations": _str_keys(relations),
 		"minute": minute, "world_seed": world_seed, "market": market.duplicate(true), "soldo_owed": soldo_owed,
+		"region": String(region), "road": road.duplicate(true), "orders": orders.duplicate(true),
+		"own_horse": own_horse.duplicate(true), "away_days": away_days,
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -463,6 +494,15 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	world_seed = _int(data.get("world_seed"), 1187)
 	market = Market.read_save(data.get("market", {}))
 	soldo_owed = maxi(_int(data.get("soldo_owed"), 0), 0)
+	# M8: campos novos opcionais (saves antigos estão em Aldermarch, sem ordens nem cavalo).
+	var reg: StringName = StringName(str(data.get("region", "aldermarch")))
+	region = reg if WorldMap.PLACES.has(reg) and WorldMap.can_enter(reg) else &"aldermarch"
+	road = _read_road(data.get("road", {}))
+	if region == WorldMap.ROAD and road.is_empty():
+		region = &"aldermarch"
+	orders = Orders.read_save(data.get("orders", []))
+	own_horse = HorseMarket.read_save(data.get("own_horse", {}))
+	away_days = maxi(_int(data.get("away_days"), 0), 0)
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
@@ -479,6 +519,20 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	_update_capacity()
 	_ensure_main_quest()
 	EventBus.coins_changed.emit(coins)
+
+
+## Encontro da estrada no save: os dois lugares do trecho, onde (0..1) e o destino.
+static func _read_road(v: Variant) -> Dictionary:
+	if not v is Dictionary:
+		return {}
+	var d: Dictionary = v
+	var a: StringName = StringName(str(d.get("a", "")))
+	var b: StringName = StringName(str(d.get("b", "")))
+	var dest: StringName = StringName(str(d.get("dest", "")))
+	if WorldMap.road_between(a, b).is_empty() or not WorldMap.can_enter(dest):
+		return {}
+	var f: Variant = d.get("f", 0.5)
+	return {"a": a, "b": b, "f": clampf(float(f), 0.0, 1.0) if f is int or f is float else 0.5, "dest": dest}
 
 
 ## Missão do save: saves de antes do M5 só tinham "done".

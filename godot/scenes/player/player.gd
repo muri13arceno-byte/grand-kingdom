@@ -411,13 +411,14 @@ func mount_horse(h: Horse) -> bool:
 
 
 ## Desce do cavalo. fall = caiu (dói um pouco e o cavalo para).
-func dismount(fall: bool = false) -> bool:
+## quiet (M8): desce sem cair nem reclamar de espaço (viagem, troca de região).
+func dismount(fall: bool = false, quiet: bool = false) -> bool:
 	if mount == null:
 		return false
 	var h: Horse = mount
 	var exit: Variant = _find_exit(h)
 	if exit == null:
-		if not fall:
+		if not fall and not quiet:
 			notice.emit("Sem espaço para descer aqui. Afaste o cavalo da cerca.")
 			return false
 		# Caindo não dá para escolher: vai para onde o cavalo está e a física empurra.
@@ -437,7 +438,7 @@ func dismount(fall: bool = false) -> bool:
 	_rig.extra_length = 0.0
 	_shape.disabled = false
 	global_position = exit
-	if fall and not fighter.is_down():
+	if fall and not quiet and not fighter.is_down():
 		fighter.health = maxf(fighter.health - 5.0, 1.0)
 		fighter.health_changed.emit(fighter.health, fighter.max_health)
 		fighter.knockback += h.global_basis.x.normalized() * 2.0
