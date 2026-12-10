@@ -433,7 +433,32 @@ func test_cannot_duel_or_talk_on_horseback() -> void:
 	check(not player.mount_horse(horse), "em luta não monta")
 	player.in_fight = false
 	check(player.mount_horse(horse), "fora da luta monta")
-	player.dismount()
+	check(player.dismount(), "descer num lugar livre")
+
+
+func test_no_dismount_into_a_wall() -> void:
+	var main: Node = _main()
+	await tree.physics_frame
+	var player: Player = main.get_node("Player")
+	var horse: Horse = await _mounted(main)
+	horse.global_position = Vector3(60.0, 0.05, 60.0)
+	await tree.physics_frame
+	# Caixa em volta do cavalo: nenhum lugar para pôr o pé.
+	var wall: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var ring: CylinderShape3D = CylinderShape3D.new()
+	ring.radius = 3.0
+	ring.height = 3.0
+	shape.shape = ring
+	wall.add_child(shape)
+	main.add_child(wall)
+	wall.global_position = horse.global_position + Vector3(0, 1.5, 0)
+	await tree.physics_frame
+	check(not player.dismount(), "cercado, não desce por vontade")
+	check(player.is_mounted(), "continua montado")
+	check(player.dismount(true), "caindo, desce de qualquer jeito")
+	check(not player.is_mounted(), "caiu da sela")
+	wall.queue_free()
 
 
 func test_falling_when_downed_on_horseback() -> void:

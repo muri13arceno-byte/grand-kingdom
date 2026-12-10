@@ -411,10 +411,17 @@ func mount_horse(h: Horse) -> bool:
 
 
 ## Desce do cavalo. fall = caiu (dói um pouco e o cavalo para).
-func dismount(fall: bool = false) -> void:
+func dismount(fall: bool = false) -> bool:
 	if mount == null:
-		return
+		return false
 	var h: Horse = mount
+	var exit: Variant = _find_exit(h)
+	if exit == null:
+		if not fall:
+			notice.emit("Sem espaço para descer aqui. Afaste o cavalo da cerca.")
+			return false
+		# Caindo não dá para escolher: vai para onde o cavalo está e a física empurra.
+		exit = h.global_position
 	stop_couch()
 	couch = 0.0
 	h.rider = null
@@ -429,25 +436,38 @@ func dismount(fall: bool = false) -> void:
 	_rig.position.y = RIG_Y
 	_rig.extra_length = 0.0
 	_shape.disabled = false
-	# Desce pelo lado esquerdo (+X do cavalo); se tiver coisa no caminho, pelo direito.
-	# Se os dois lados estiverem ocupados (cerca dos dois lados), desce por trás.
-	var side: Vector3 = h.global_basis.x.normalized()
-	var spots: Array[Vector3] = [h.global_position + side, h.global_position - side,
-			h.global_position - h.global_basis.z.normalized() * 1.9]
-	var spot: Vector3 = spots[0]
-	if is_inside_tree():
-		for c: Vector3 in spots:
-			# recovery_as_collision: conta também quando o lugar já encosta em algo.
-			if not test_move(Transform3D(Basis.IDENTITY, c), Vector3.ZERO, null, 0.001, true):
-				spot = c
-				break
-	global_position = spot
+	global_position = exit
 	if fall and not fighter.is_down():
 		fighter.health = maxf(fighter.health - 5.0, 1.0)
 		fighter.health_changed.emit(fighter.health, fighter.max_health)
 		fighter.knockback += h.global_basis.x.normalized() * 2.0
 		notice.emit("Você caiu do cavalo.")
 	mount_changed.emit(null)
+	return true
+
+
+## Onde descer: lado esquerdo (+X do cavalo), direito, por trás e, se a cerca
+## pegar os três, uma volta em torno do cavalo. null = nenhum lugar livre.
+func _find_exit(h: Horse) -> Variant:
+	var side: Vector3 = h.global_basis.x.normalized()
+	var back: Vector3 = -h.global_basis.z.normalized()
+	var spots: Array[Vector3] = [h.global_position + side, h.global_position - side, h.global_position + back * 1.9]
+	for r: float in [1.5, 2.2]:
+		for i: int in 8:
+			spots.append(h.global_position + side.rotated(Vector3.UP, TAU * i / 8.0) * r)
+	if not is_inside_tree():
+		return spots[0]
+	var was_disabled: bool = _shape.disabled
+	_shape.disabled = false
+	var found: Variant = null
+	for c: Vector3 in spots:
+		# recovery_as_collision: conta também quando o lugar já encosta em algo.
+		# Testa um palmo acima do chão para o próprio chão não contar.
+		if not test_move(Transform3D(Basis.IDENTITY, c + Vector3.UP * 0.2), Vector3.ZERO, null, 0.001, true):
+			found = c
+			break
+	_shape.disabled = was_disabled
+	return found
 
 
 ## Botão direito montado com lança: abaixa a lança para a carga (escolha 3A).
