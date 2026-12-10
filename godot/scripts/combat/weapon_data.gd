@@ -19,6 +19,8 @@ extends Resource
 @export var blade_length: float = 0.8
 @export var blade_color: Color = Color("#C9CED6")
 @export var grip_color: Color = Color("#5A3A22")
+## M7: lança de cavalaria (montado, o botão direito abaixa a lança para a carga).
+@export var lance: bool = false
 
 
 func type_for(dir: int) -> CombatRules.DmgType:

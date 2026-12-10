@@ -52,6 +52,11 @@ const FOOT_KICK: Vector3 = Vector3(-0.08, 0.72, 0.78)
 const KNEE_POLE: Vector3 = Vector3(-0.15, 0.6, 1.2)
 
 var fighter: Fighter
+## M7, a cavalo: quanto o quadril desceu (sentado; as mãos descem junto),
+## quanto a lança está abaixada (0..1) e para onde a ponta aponta (espaço do modelo).
+var body_drop: float = 0.0
+var couch: float = 0.0
+var lance_target: Vector3 = Vector3(0.3, 1.0, 3.0)
 ## 0 = fora de combate (braço da animação, arma escondida), 1 = em guarda.
 var stance_target: float = 0.0
 var stance: float = 0.0
@@ -143,11 +148,18 @@ func refresh_gear() -> void:
 	_build_shield()
 
 
+const LANCE_GUARD: Array = [Vector3(-0.24, 1.06, 0.22), Vector3(0.0, 1.0, 0.16)]
+const LANCE_COUCH_HAND: Vector3 = Vector3(-0.2, 1.0, 0.02)
+
+
 func _build_weapon() -> void:
 	_weapon = Node3D.new()
 	_weapon.name = "Weapon"
 	_hand.add_child(_weapon)
 	var w: WeaponData = fighter.weapon
+	if w != null and w.lance:
+		_build_lance(w)
+		return
 	# Punhos: nada na mão.
 	if w != null and w.blade_length <= 0.0:
 		return
@@ -160,6 +172,33 @@ func _build_weapon() -> void:
 	_part(Vector3(0.2, 0.035, 0.05), Vector3(0, 0.09, 0), grip_c.darkened(0.1), 0.0)  # guarda
 	_part(Vector3(0.055, length, 0.016), Vector3(0, 0.1 + length * 0.5, 0), blade_c, metal)  # lâmina
 	_weapon.scale = Vector3.ONE * _scale
+
+
+## Lança de cavalaria (M7): haste de freixo com faixas azuis de Valdória,
+## empunhadura de couro, copo de ferro protegendo a mão e ponta rombuda.
+func _build_lance(w: WeaponData) -> void:
+	var length: float = w.blade_length
+	var back: float = 0.7
+	var shaft: CylinderMesh = HorseModel.cylinder(0.022, 0.036, length, 12)
+	_mesh_part(shaft, Vector3(0, length * 0.5 - back, 0), w.blade_color, 0.0)
+	var grip: CylinderMesh = HorseModel.cylinder(0.04, 0.04, 0.26, 12)
+	_mesh_part(grip, Vector3(0, -0.02, 0), w.grip_color, 0.0)
+	for i: int in 3:
+		var band: CylinderMesh = HorseModel.cylinder(0.034 - i * 0.003, 0.035 - i * 0.003, 0.14, 12)
+		_mesh_part(band, Vector3(0, 0.55 + i * 0.6, 0), Palette.VALDORIA_BLUE, 0.0)
+	var vamplate: CylinderMesh = HorseModel.cylinder(0.035, 0.12, 0.18, 18)
+	_mesh_part(vamplate, Vector3(0, 0.2, 0), Color("#A9AFB8"), 0.7)
+	var tip: CylinderMesh = HorseModel.cylinder(0.0, 0.03, 0.16, 10)
+	_mesh_part(tip, Vector3(0, length - back + 0.08, 0), Color("#C9CED6"), 0.8)
+	_weapon.scale = Vector3.ONE * _scale
+
+
+func _mesh_part(mesh: Mesh, pos: Vector3, color: Color, spec: float) -> void:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = PlayerModel.material(color, Palette.SHADOW_TINT, spec)
+	mi.position = pos
+	_weapon.add_child(mi)
 
 
 func _part(size: Vector3, pos: Vector3, color: Color, spec: float, parent: Node3D = null) -> void:
@@ -221,20 +260,26 @@ func desired_pose() -> Array:
 	var f: Fighter = fighter
 	var t: float = f.phase_progress()
 	var e: float = t * t * (3.0 - 2.0 * t)
+	# Lança: em pé na mão, ou abaixada debaixo do braço apontando o alvo.
+	if f.weapon != null and f.weapon.lance and f.state in [Fighter.State.READY, Fighter.State.BLOCK]:
+		var dir: Vector3 = (lance_target - (LANCE_COUCH_HAND * _scale + Vector3(0, body_drop, 0))).normalized()
+		var c: float = couch * couch * (3.0 - 2.0 * couch)
+		return [(LANCE_GUARD[0] as Vector3).lerp(LANCE_COUCH_HAND, c),
+				_slerp((LANCE_GUARD[1] as Vector3).normalized(), dir, c), Vector2(0.0, 0.1 * c)]
 	match f.state:
 		Fighter.State.WINDUP:
 			var w: Array = WINDUP[f.attack_dir]
-			return [(GUARD[0] as Vector3).lerp(w[0], e), (GUARD[1] as Vector3).slerp((w[1] as Vector3).normalized(), e),
+			return [(GUARD[0] as Vector3).lerp(w[0], e), _slerp(GUARD[1], (w[1] as Vector3).normalized(), e),
 					Vector2.ZERO.lerp(TWIST_WINDUP[f.attack_dir], e)]
 		Fighter.State.RELEASE:
 			var w: Array = WINDUP[f.attack_dir]
 			var s: Array = STRIKE[f.attack_dir]
 			var r: float = 1.0 - pow(1.0 - t, 3.0)
-			return [(w[0] as Vector3).lerp(s[0], r), (w[1] as Vector3).normalized().slerp((s[1] as Vector3).normalized(), r),
+			return [(w[0] as Vector3).lerp(s[0], r), _slerp((w[1] as Vector3).normalized(), (s[1] as Vector3).normalized(), r),
 					(TWIST_WINDUP[f.attack_dir] as Vector2).lerp(TWIST_STRIKE[f.attack_dir], r)]
 		Fighter.State.RECOVER:
 			var s: Array = STRIKE[f.attack_dir]
-			return [(s[0] as Vector3).lerp(GUARD[0], e), (s[1] as Vector3).normalized().slerp((GUARD[1] as Vector3).normalized(), e),
+			return [(s[0] as Vector3).lerp(GUARD[0], e), _slerp((s[1] as Vector3).normalized(), (GUARD[1] as Vector3).normalized(), e),
 					(TWIST_STRIKE[f.attack_dir] as Vector2).lerp(Vector2.ZERO, e)]
 		Fighter.State.BLOCK:
 			# Com escudo, quem bloqueia é o escudo; a espada fica em guarda.
@@ -260,7 +305,7 @@ func _apply(delta: float) -> void:
 	var fast: bool = fighter.state in [Fighter.State.RELEASE, Fighter.State.STAGGER]
 	var k: float = 1.0 if delta <= 0.0 else 1.0 - exp(-(40.0 if fast else 18.0) * delta)
 	_hand_pos = _hand_pos.lerp(pose[0], k)
-	_blade = _blade.slerp((pose[1] as Vector3).normalized(), k)
+	_blade = _slerp(_blade, (pose[1] as Vector3).normalized(), k)
 	_twist_now = _twist_now.lerp(pose[2], k)
 	# Segurar o golpe armado treme um pouco (o braço cansa).
 	_shake = fighter.hold_amount()
@@ -268,7 +313,10 @@ func _apply(delta: float) -> void:
 	if _shake > 0.0:
 		var ms: float = Time.get_ticks_msec() * 0.001
 		tremble = Vector3(sin(ms * 37.0), cos(ms * 41.0), 0.0) * 0.008 * _shake
-	_hand.position = (_hand_pos + tremble) * _scale
+	var drop: Vector3 = Vector3(0, body_drop, 0)
+	_hand.position = (_hand_pos + tremble) * _scale + drop
+	_elbow.position = ELBOW_POLE * _scale + drop
+	_elbow_l.position = ELBOW_POLE_L * _scale + drop
 	_hand.basis = _blade_basis(_blade)
 	_weapon.visible = stance > 0.05
 	var shield_on: bool = fighter.has_shield()
@@ -279,7 +327,7 @@ func _apply(delta: float) -> void:
 	elif fighter.state == Fighter.State.KICK and fighter.is_bashing():
 		shield_want = SHIELD_GUARD.lerp(SHIELD_BASH, sin(fighter.phase_progress() * PI))
 	_shield_pos = _shield_pos.lerp(shield_want, 1.0 if delta <= 0.0 else 1.0 - exp(-22.0 * delta))
-	_hand_l.position = _shield_pos * _scale
+	_hand_l.position = _shield_pos * _scale + drop
 	# Bloqueio por cima: a face do escudo vira um pouco para cima.
 	var tilt: float = -0.6 if fighter.state == Fighter.State.BLOCK and fighter.block_dir == D.UP else 0.0
 	_hand_l.basis = Basis(Vector3.RIGHT, tilt)
@@ -304,3 +352,11 @@ static func _blade_basis(dir: Vector3) -> Basis:
 	var x: Vector3 = ref.cross(y).normalized()
 	var z: Vector3 = x.cross(y).normalized()
 	return Basis(x, y, z)
+
+
+## slerp que não reclama com vetores quase iguais (o eixo da rotação sai
+## impreciso e o Godot acusa "axis must be normalized").
+static func _slerp(a: Vector3, b: Vector3, w: float) -> Vector3:
+	if a.normalized().dot(b.normalized()) > 0.9995:
+		return a.lerp(b, w)
+	return a.slerp(b, w)

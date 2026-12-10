@@ -164,7 +164,7 @@ func _watch_spot(i: int) -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if blocked or phase != Phase.IDLE or player == null or player.fighter.is_down():
+	if blocked or phase != Phase.IDLE or player == null or player.fighter.is_down() or player.is_mounted():
 		return
 	if event.is_action_pressed(&"interact"):
 		if can_challenge():
@@ -183,7 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Perto do Dagan, sem luta e de pé.
 func can_challenge() -> bool:
-	if blocked or player == null or phase != Phase.IDLE or player.fighter.is_down():
+	if blocked or player == null or phase != Phase.IDLE or player.fighter.is_down() or player.is_mounted():
 		return false
 	return player.global_position.distance_to(dagan.global_position) <= TALK_DISTANCE
 
@@ -536,7 +536,7 @@ func _finish(result: String) -> void:
 
 func _update_prompt() -> void:
 	var text: String = ""
-	if blocked:
+	if blocked or (player != null and player.is_mounted()):
 		pass
 	elif can_challenge():
 		text = "[E] Duelo de treino com o Mestre Dagan"

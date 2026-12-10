@@ -27,6 +27,8 @@ var mode: Mode = Mode.DISTANT
 var pitch: float = deg_to_rad(-12.0)
 ## Alvo travado (duelo): o yaw gira sozinho para mantê-lo à frente.
 var lock_target: Node3D = null
+## M7: braço mais longo montado (o cavalo ocupa a tela).
+var extra_length: float = 0.0
 
 @onready var _pitch: Node3D = $Pitch
 @onready var _arm: SpringArm3D = $Pitch/SpringArm3D
@@ -88,7 +90,7 @@ func _process(delta: float) -> void:
 		rotate_view(-look.x * PAD_SENSITIVITY * delta, -look.y * PAD_SENSITIVITY * delta)
 	var p: Dictionary = PRESETS[mode]
 	var t: float = 1.0 - exp(-BLEND_SPEED * delta)
-	_arm.spring_length = lerpf(_arm.spring_length, p["length"], t)
+	_arm.spring_length = lerpf(_arm.spring_length, p["length"] + extra_length, t)
 	var side: float = _safe_side(p["side"], p["height"])
 	_arm.position = _arm.position.lerp(Vector3(side, p["height"], 0), t)
 	# Se a parede chegou perto, encolhe na hora (sem esperar a suavização).

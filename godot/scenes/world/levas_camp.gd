@@ -217,7 +217,7 @@ func _fighter(display: String, sheet: CharacterSheet, spot: Vector3, weapon: Wea
 
 ## Quem está perto para conversar ("" = ninguém).
 func nearest_talker() -> String:
-	if player == null or phase != Phase.IDLE or player.fighter.is_down():
+	if player == null or phase != Phase.IDLE or player.fighter.is_down() or player.is_mounted():
 		return ""
 	var best: String = ""
 	var best_d: float = TALK_DISTANCE
