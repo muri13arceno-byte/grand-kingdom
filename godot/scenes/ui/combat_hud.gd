@@ -241,9 +241,10 @@ func _process(delta: float) -> void:
 	_gait.visible = h != null
 	_horse_row.visible = h != null
 	if h != null:
+		# A fonte padrão não tem ▮▯: marcha em barras simples.
 		var pips: String = ""
 		for g: int in range(HorseRules.Gait.WALK, HorseRules.Gait.GALLOP + 1):
-			pips += "▮" if g <= h.gait and h.speed > 0.05 else "▯"
+			pips += "I" if g <= h.gait and h.speed > 0.05 else "·"
 		_gait.text = "%s · %s  %s" % [h.horse_name, h.gait_label(), pips]
 		_horse_bar.max_value = HorseRules.STAMINA_MAX
 		_horse_bar.value = h.stamina

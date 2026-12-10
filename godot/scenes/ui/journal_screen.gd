@@ -58,7 +58,7 @@ func refresh() -> void:
 	if not visible:
 		return
 	_clear(_quests)
-	var order: Array[String] = ["principal", "secundaria", "pessoal"]
+	var order: Array[String] = ["principal", "gerada", "secundaria", "pessoal"]
 	var active: Array[Dictionary] = []
 	var closed: Array[Dictionary] = []
 	for kind: String in order:
@@ -85,6 +85,8 @@ func refresh() -> void:
 	_side.add_child(UiTheme.small_label(Ranks.opinion(GameState.merit, GameState.rank), 17))
 	if GameState.soldo_owed > 0:
 		_side.add_child(UiTheme.small_label("A Coroa te deve %s de soldo atrasado." % CharacterOptions.money_text(GameState.soldo_owed), 16, UiTheme.DANGER))
+	_side.add_child(UiTheme.small_label("Onde: %s" % WorldMap.place_name(GameState.region), 16, UiTheme.INK))
+	_side.add_child(UiTheme.small_label(HorseMarket.journal_line(), 16, UiTheme.INK))
 	_side.add_child(HSeparator.new())
 	_side.add_child(UiTheme.title_label("Facções", 22))
 	for f: StringName in Factions.LIST:

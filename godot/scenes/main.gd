@@ -23,6 +23,14 @@ var _shop: ShopScreen
 var _wait: WaitScreen
 ## M7: estrebaria, o Castanho e o campo da liça.
 var _tilt: TiltYard
+## M8: viagem e regiões, curral do Yesun e as telas do mapa, das ordens,
+## dos encontros e da compra de cavalo.
+var _journey: Journey
+var _corral: HorseCorral
+var _map: TravelMapScreen
+var _encounter: EncounterBox
+var _orders: OrdersScreen
+var _fair: HorseFairScreen
 ## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
 const FAINT_TIME: float = 3.5
 
@@ -49,7 +57,11 @@ func _ready() -> void:
 	_tilt = TiltYard.new()
 	_tilt.name = "TiltYard"
 	add_child(_tilt)
-	for child: Node in [_player, $VillageStage, _yard, _camp, _life, _day_night, _tilt]:
+	_corral = HorseCorral.new()
+	add_child(_corral)
+	_journey = Journey.new()
+	add_child(_journey)
+	for child: Node in [_player, $VillageStage, _yard, _camp, _life, _day_night, _tilt, _corral, _journey]:
 		child.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if GameState.sheet == null:
 		GameState.start_new_game(CharacterOptions.murilo())
@@ -60,6 +72,7 @@ func _ready() -> void:
 	_on_camera_mode_changed(rig.mode)
 	_build_combat()
 	_build_world()
+	_build_travel()
 	_build_pause_menu()
 	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
 	_notice.name = "Notice"
@@ -88,7 +101,13 @@ func _ready() -> void:
 ## O inventário abre e fecha aqui, antes da navegação da interface: com ele
 ## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
 func _input(event: InputEvent) -> void:
-	if _pause.visible or _dialogue.visible or _shop.visible:
+	if _pause.visible or _dialogue.visible or _shop.visible or _encounter.visible or _orders.visible or _fair.visible:
+		return
+	if event.is_action_pressed(&"travel_map") and not _inventory.visible and not _journal.visible and not _wait.visible:
+		set_map_open(not _map.visible)
+		get_viewport().set_input_as_handled()
+		return
+	if _map.visible:
 		return
 	if event.is_action_pressed(&"wait_time") and not _inventory.visible and not _journal.visible:
 		set_wait_open(not _wait.visible)
@@ -108,7 +127,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue.visible:
 		# A conversa só fecha por uma das 4 falas (uma delas é sempre ir embora).
 		return
-	if event.is_action_pressed(&"pause") and _shop.visible:
+	if _encounter.visible:
+		return
+	if event.is_action_pressed(&"pause") and _map.visible:
+		set_map_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _orders.visible:
+		set_orders_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _fair.visible:
+		set_fair_open(false)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"pause") and _shop.visible:
 		set_shop_open(false)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"pause") and _wait.visible:
@@ -124,7 +154,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_menu_open(not _pause.visible)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible and not _shop.visible \
-			and not _wait.visible and not _inventory.visible and not _journal.visible \
+			and not _wait.visible and not _inventory.visible and not _journal.visible and not _any_m8_screen() \
 			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
@@ -174,7 +204,7 @@ func set_journal_open(open: bool) -> void:
 ## está aberta (escolha 2A). false = a pessoa não tem nada a dizer.
 func open_dialogue(id: String) -> bool:
 	if _dialogue.visible or _pause.visible or _inventory.visible or _journal.visible or _shop.visible \
-			or _wait.visible or _yard.is_dueling():
+			or _wait.visible or _yard.is_dueling() or _any_m8_screen() or _journey.is_busy():
 		return false
 	var data: DialogueData = DialogueLibrary.get_dialogue(id)
 	if data == null:
@@ -205,12 +235,14 @@ func _on_dialogue_finished(speaker: String, reply: String, notices: PackedString
 	var action: String = _dialogue.runner.action
 	if action.begins_with("loja:"):
 		open_shop(StringName(action.trim_prefix("loja:")))
+	elif action == "cavalos":
+		set_fair_open(true)
 
 
 ## Caiu fora de uma luta do pátio (sangrou até desmaiar): acorda ferido,
 ## enfaixado por alguém, e sem a bolsa (GDD, decisão 16).
 func _on_player_downed() -> void:
-	if _yard.is_dueling() or _camp.is_busy():
+	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy():
 		return
 	_hud.show_line("", "Tudo escurece.", FAINT_TIME)
 	get_tree().create_timer(FAINT_TIME, false).timeout.connect(wake_up)
@@ -298,7 +330,7 @@ func set_wait_open(open: bool) -> void:
 
 ## Por que não dá para esperar ou dormir agora ("" = dá).
 func rest_block_reason() -> String:
-	if _yard.is_dueling() or _camp.is_busy():
+	if _yard.is_dueling() or _camp.is_busy() or _journey.is_busy():
 		return "Não dá para descansar no meio de uma luta."
 	if _player.fighter.is_down():
 		return "Você está no chão."
@@ -343,7 +375,12 @@ func sleep(where: String) -> String:
 		_hud.show_line("", err, 3.0)
 		return err
 	var f: Fighter = _player.fighter
-	var text: String = "Você dorme no barracão, entre roncos e pulgas. Acorda inteir%s." % ("a" if GameState.sheet.is_female() else "o")
+	var inteiro: String = "inteira" if GameState.sheet.is_female() else "inteiro"
+	var text: String = "Você dorme no barracão, entre roncos e pulgas. Acorda %s." % inteiro
+	if where == "estalagem":
+		text = "Você dorme numa cama de palha da estalagem, com três desconhecidos roncando. Acorda %s." % inteiro
+	elif where == "palheiro":
+		text = "Você dorme no feno do palheiro. Cheira a peixe, mas é quente. Acorda %s." % inteiro
 	if where == "relento":
 		text = "Você dorme na lama, perto do fogo."
 		if (cold or wet) and _player.inventory.count(&"capa_la") <= 0:
@@ -391,6 +428,159 @@ func autosave() -> Error:
 		_notice.visible = true
 		_notice_timer.start()
 	return err
+
+
+# ---------------------------------------------------------------- M8: viagem
+
+func _build_travel() -> void:
+	_corral.setup(_camp)
+	var hide: Array[Node3D] = [_yard, _camp, _life, _tilt, _corral]
+	for c: Node in $VillageStage.get_children():
+		if c is Node3D and not c is Light3D and not c is WorldEnvironment:
+			hide.append(c as Node3D)
+	_journey.setup(_player, _camp, _day_night, hide)
+	_journey.line.connect(_hud.show_line)
+	_journey.fight.fight_started.connect(func(title: String, foes: Array[Fighter]) -> void: _hud.set_brawl(foes, title))
+	_journey.fight.fight_count.connect(_hud.set_foes_standing)
+	_journey.orders_requested.connect(set_orders_open.bind(true))
+	_journey.sleep_requested.connect(_sleep_paid)
+	_journey.arrived.connect(func(_place: StringName) -> void: _camp.invalidate_prompt())
+	_map = TravelMapScreen.new()
+	$UI.add_child(_map)
+	_map.close_requested.connect(set_map_open.bind(false))
+	_map.travel_requested.connect(travel)
+	_encounter = EncounterBox.new()
+	$UI.add_child(_encounter)
+	_encounter.chosen.connect(_on_encounter_choice)
+	_encounter.continue_requested.connect(_on_encounter_continue)
+	_journey.encounter_opened.connect(_on_encounter)
+	_orders = OrdersScreen.new()
+	$UI.add_child(_orders)
+	_orders.close_requested.connect(set_orders_open.bind(false))
+	_fair = HorseFairScreen.new()
+	$UI.add_child(_fair)
+	_fair.close_requested.connect(set_fair_open.bind(false))
+	_fair.bought.connect(func() -> void:
+		_journey.place_horse()
+		_corral.refresh())
+	# Save feito longe de Aldermarch: monta o lugar e mantém a posição salva.
+	var saved_pos: bool = GameState.player_position is Vector3
+	_journey.enter_region(GameState.region, not saved_pos and GameState.region != WorldMap.START)
+	if saved_pos:
+		_player.global_position = GameState.player_position
+	if GameState.region == WorldMap.ROAD and GameState.road.has("enc"):
+		_journey.resume_encounter.call_deferred()
+	elif GameState.region == WorldMap.ROAD:
+		_hud.show_line("", "Você está no meio da estrada. Abra o mapa (M) para seguir viagem.", 5.0)
+
+
+## Duelo, briga ou luta do acampamento em andamento (não dá para viajar).
+func _combat_busy() -> bool:
+	return _yard.is_dueling() or _camp.is_busy()
+
+
+func _any_m8_screen() -> bool:
+	return _map.visible or _encounter.visible or _orders.visible or _fair.visible
+
+
+## Parte para um lugar do mapa. "" = partiu; senão o motivo (fica no mapa).
+func travel(dest: StringName) -> String:
+	var why: String = _journey.travel_block(dest)
+	if why.is_empty() and _combat_busy():
+		why = "Agora não: termine o que está fazendo no pátio."
+	if not why.is_empty():
+		_map.refresh()
+		return why
+	set_map_open(false)
+	var err: String = _journey.travel(dest)
+	if err.is_empty() and not _journey.choosing:
+		autosave()
+	return err
+
+
+func set_map_open(open: bool) -> void:
+	if open and (_journey.is_busy() or _combat_busy() or _player.fighter.is_down()):
+		_hud.show_line("", "Agora não dá para olhar o mapa.", 2.0)
+		return
+	_map.visible = open
+	$UI/Help.visible = not open
+	GameState.set_paused(open)
+	if open:
+		_map.open(_journey)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(_map.find_child("Close", true, false) as Button).grab_focus()
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func set_orders_open(open: bool) -> void:
+	_orders.visible = open
+	$UI/Help.visible = not open
+	GameState.set_paused(open)
+	if open:
+		_orders.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func set_fair_open(open: bool) -> void:
+	_fair.visible = open
+	$UI/Help.visible = not open
+	GameState.set_paused(open)
+	if open:
+		_fair.refresh()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_encounter(enc: Dictionary) -> void:
+	_encounter.open(enc, _journey.horse != null)
+	$UI/Help.visible = false
+	_hud.set_prompt("")
+	GameState.set_paused(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_encounter_choice(choice: String) -> void:
+	var res: Dictionary = _journey.choose(choice)
+	if res.is_empty():
+		return
+	if res.get("fight", false):
+		_close_encounter()
+	elif res.get("done", false):
+		_encounter.show_result(String(res["text"]))
+	else:
+		_hud.show_flash(String(res["text"]), UiTheme.DANGER)
+
+
+func _on_encounter_continue() -> void:
+	_close_encounter()
+	var err: String = _journey.continue_trip()
+	if not err.is_empty():
+		_hud.show_line("", err, 3.0)
+	elif not _journey.choosing:
+		autosave()
+
+
+func _close_encounter() -> void:
+	_encounter.visible = false
+	$UI/Help.visible = true
+	GameState.set_paused(false)
+	_camp.invalidate_prompt()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Cama paga (estalagem, palheiro): só cobra se dormiu.
+func _sleep_paid(where: String, price: int) -> void:
+	# Paga antes (a taxa da noite não come o dinheiro da cama); devolve se não dormiu.
+	if not GameState.add_coins(-price):
+		_hud.show_line("", "Falta dinheiro: são %s." % CharacterOptions.money_text(price), 3.0)
+		return
+	if sleep(where) != where:
+		GameState.add_coins(price)
 
 
 func _back_to_title() -> void:

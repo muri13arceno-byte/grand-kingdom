@@ -52,13 +52,13 @@ Você chega ao **Pátio das Levas, em Aldermarch (Valdória)**, como ninguém. C
 | Habilidades por uso | Esgrima, Montaria, Arco, Liderança, Fala, Comércio, Medicina, Furtividade (Esgrima já sobe no M3) | M3 |
 | Inventário e equipamento | peso, durabilidade, conserto, escudo; briga das levas 10 contra 10 | M4 ✓ |
 | Diálogos e escolhas | árvores escritas com variações; sempre 4 falas com ícones de impacto; memória dos NPCs | M5 ✓ |
-| Missões e diário | principal, pessoais, facção, geradas (M5: principal, secundária e pessoal; geradas no M8) | M5 ✓ |
+| Missões e diário | principal, pessoais, facção, geradas (M5: principal, secundária e pessoal; M8: ordens do quadro) | M5 ✓ M8 ✓ |
 | Patentes | promoção por mérito vista por superiores (M5: até Soldado de Linha) | M5 ✓ |
 | Facções e reputação | −100 a +100 (mostrado em palavras); crimes com testemunhas | M6 ✓ |
 | Economia | cobre/prata/ouro, preços por região e estação, oferta e procura, soldo | M6 ✓ |
 | Tempo e clima | dia/noite, estações, chuva, neblina, neve | M6 ✓ |
 | Combate a cavalo | inércia, golpe com velocidade, carga com lança | M7 |
-| Mapa de viagem | exércitos marchando, regiões exploráveis | M8 |
+| Mapa de viagem | exércitos marchando, regiões exploráveis | M8 ✓ |
 | Guerra e tropas | 100+ unidades, formações, cercos, saque; recrutar, soldo, moral | M9 |
 | Finais | resultados da guerra e das escolhas pessoais | M10 |
 | HUD e acessibilidade | vida, stamina, bússola, prompts; remapear teclas, texto, legendas | contínuo |

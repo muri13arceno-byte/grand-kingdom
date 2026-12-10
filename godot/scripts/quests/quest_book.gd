@@ -6,7 +6,7 @@ extends RefCounted
 ## lá (kind "pessoal"), mas não tem texto aqui.
 
 const KIND_LABELS: Dictionary[String, String] = {
-	"principal": "Principal", "secundaria": "Secundária", "pessoal": "Pessoal",
+	"principal": "Principal", "secundaria": "Secundária", "pessoal": "Pessoal", "gerada": "Ordem do quadro",
 }
 
 const QUESTS: Dictionary[String, Dictionary] = {
@@ -62,6 +62,17 @@ static func tasks(id: String) -> Array[Dictionary]:
 	if id == "primeiras_licoes":
 		for lesson: Dictionary in LESSONS:
 			out.append({"text": lesson["text"], "done": GameState.get_flag(lesson["flag"], false) == true})
+	elif not Orders.find(id).is_empty():
+		var o: Dictionary = Orders.find(id)
+		if o["kind"] == "caca":
+			out.append({"text": "Achar os bandidos no trecho", "done": o.get("stage") == "vencido"})
+		elif o["kind"] == "mantimentos":
+			var item: StringName = StringName(String(o["item"]))
+			var have: int = mini(GameState.inventory.count(item), int(o["qty"]))
+			var label: String = "%s na mochila (%d de %d)" % [ItemCatalog.get_item(item).display_name, have, int(o["qty"])]
+			out.append({"text": label, "done": have >= int(o["qty"])})
+		var who: String = String(Orders.CONTACTS.get(StringName(String(o["to"])), "?"))
+		out.append({"text": "Entregar a %s (até o dia %d)" % [who, int(o["deadline"])], "done": false})
 	elif id == "licoes_de_sela":
 		for goal: Dictionary in SADDLE_GOALS:
 			var n: int = mini(int(GameState.get_flag(goal["flag"], 0)), int(goal["need"]))

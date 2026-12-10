@@ -107,6 +107,14 @@ func count(id: StringName) -> int:
 	return total
 
 
+## Primeira entrada com esse id (-1 = não tem).
+func find_uid(id: StringName) -> int:
+	for e: Dictionary in entries:
+		if e["id"] == String(id):
+			return int(e["uid"])
+	return -1
+
+
 ## Tira n de uma entrada (gasta uma atadura, larga um item). Desequipa se sumir.
 func remove(uid: int, n: int = 1) -> bool:
 	for i: int in entries.size():
@@ -287,6 +295,9 @@ func from_dict(data: Variant) -> void:
 				"n": maxi(int(n) if (n is int or n is float) else 1, 1)}
 			if raw.get("name", null) is String:
 				e["name"] = raw["name"]
+			# Carta de uma ordem (despacho): de qual ordem ela é.
+			if raw.get("order", null) is String:
+				e["order"] = raw["order"]
 			entries.append(e)
 			_next_uid = maxi(_next_uid, int(uid) + 1)
 	var eq: Variant = (data as Dictionary).get("equipped", {})

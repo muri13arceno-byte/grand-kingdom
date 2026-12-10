@@ -9,13 +9,15 @@ extends RefCounted
 ## O estoque e a bolsa de cada vendedor ficam em GameState.market e se refazem
 ## um pouco a cada dia. Vendedor sem dinheiro não compra.
 
-## Ajuste por região e grupo de item. Só Aldermarch é jogável agora; as outras
-## entram com o mapa de viagem (M8) e já servem para os boatos de preço.
+## Ajuste por região e grupo de item. Aldermarch, o Vau Cinzento, o Marco Velho
+## e a Marca do Leste têm vendedor (M8); as outras só servem para os boatos.
 const REGIONS: Dictionary[StringName, Dictionary] = {
 	&"aldermarch": {"name": "Aldermarch", "comida": 1.0, "bebida": 1.0, "ferro": 1.2, "pano": 1.0, "remedio": 1.0},
 	&"tornemor": {"name": "Tornemor (cercada)", "comida": 2.6, "bebida": 2.0, "ferro": 1.7, "pano": 1.3, "remedio": 2.2},
 	&"marca_leste": {"name": "Marca do Leste", "comida": 1.8, "bebida": 1.5, "ferro": 1.4, "pano": 1.1, "remedio": 1.6},
 	&"porto_miranza": {"name": "Porto de Miranza", "comida": 1.1, "bebida": 0.9, "ferro": 1.0, "pano": 0.8, "remedio": 0.9},
+	&"vau_cinzento": {"name": "Vau Cinzento", "comida": 0.85, "bebida": 1.0, "ferro": 1.25, "pano": 1.0, "remedio": 1.1},
+	&"marco_velho": {"name": "Pouso do Marco Velho", "comida": 1.3, "bebida": 1.2, "ferro": 1.3, "pano": 1.1, "remedio": 1.3},
 	&"varn": {"name": "Floresta de Varn", "comida": 1.3, "bebida": 1.2, "ferro": 1.1, "pano": 1.4, "remedio": 1.3},
 }
 
@@ -31,6 +33,22 @@ const MERCHANTS: Dictionary[StringName, Dictionary] = {
 		"name": "Gunilde", "faction": &"povo", "region": &"aldermarch", "cash": 120,
 		"open": Vector2(6.0 * 60.0, 21.0 * 60.0),
 		"goods": {&"pao": 14, &"carne_seca": 6, &"cerveja": 10, &"ataduras": 8, &"capa_la": 2, &"escudo_redondo": 1},
+	},
+	# M8: a peixeira do Vau, o estalajadeiro do Marco Velho e o intendente do acampamento.
+	&"hanne": {
+		"name": "Hanne", "faction": &"povo", "region": &"vau_cinzento", "cash": 90,
+		"open": Vector2(5.0 * 60.0, 20.0 * 60.0),
+		"goods": {&"peixe_seco": 24, &"pao": 8, &"cerveja": 6, &"capa_la": 1},
+	},
+	&"corvin": {
+		"name": "Corvin", "faction": &"povo", "region": &"marco_velho", "cash": 140,
+		"open": Vector2(0.0, 24.0 * 60.0),
+		"goods": {&"pao": 10, &"carne_seca": 6, &"cerveja": 16, &"ataduras": 4, &"espada_curta": 1},
+	},
+	&"haskel": {
+		"name": "Intendente Haskel", "faction": &"valdoria", "region": &"marca_leste", "cash": 400,
+		"open": Vector2(6.0 * 60.0, 20.0 * 60.0),
+		"goods": {&"pao": 2, &"carne_seca": 2, &"ataduras": 6, &"escudo_redondo": 2, &"elmo_amassado": 1, &"gambeson_velho": 1},
 	},
 }
 

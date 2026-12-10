@@ -74,6 +74,11 @@ const OUTFITS: Dictionary[StringName, Dictionary] = {
 		"boots": Color("#3E2A20"), "rope": Color("#D9CDB0"), "hood": Color("#6B4A33"), "blanket": Color("#5A3E2B")},
 	&"soldado": {"tunic": Color("#3A5688"), "patch": Color("#2F4670"), "pants": Color("#8E8170"),
 		"boots": Color("#4A3022"), "rope": Color("#5E3C28"), "hood": Color("#6E7480"), "blanket": Color("#7A5340")},
+	# M8: soldados de Graumark (preto e amarelo) e bandidos da mata (trapos).
+	&"graumark": {"tunic": Color("#2E2A2C"), "patch": Color("#C9A227"), "pants": Color("#4A4440"),
+		"boots": Color("#221C1A"), "rope": Color("#C9A227"), "hood": Color("#3A3436"), "blanket": Color("#5A4A2E")},
+	&"bandido": {"tunic": Color("#6E5A3E"), "patch": Color("#4E4232"), "pants": Color("#5E5444"),
+		"boots": Color("#3A2A20"), "rope": Color("#8A7450"), "hood": Color("#4A3E30"), "blanket": Color("#6A5440")},
 	&"cavaleiro": {"tunic": Color("#9AA3AE"), "patch": Color("#7D8691"), "pants": Color("#4A4F58"),
 		"boots": Color("#2E2A28"), "rope": Color("#C9A24A"), "hood": VALDORIA_BLUE, "blanket": VALDORIA_BLUE},
 }
