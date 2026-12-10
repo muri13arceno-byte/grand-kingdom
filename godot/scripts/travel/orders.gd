@@ -48,7 +48,8 @@ static func offers() -> Array[Dictionary]:
 
 
 static func make(kind: String, id: String, rng: RandomNumberGenerator) -> Dictionary:
-	var day: int = GameState.day
+	# Prazo contado do começo do período: a mesma oferta não muda de um dia para o outro.
+	var day: int = period() * PERIOD_DAYS + 1
 	var o: Dictionary = {"id": id, "kind": kind, "state": "ativa", "stage": "", "item": "", "qty": 0, "to": "",
 		"a": "", "b": ""}
 	match kind:
@@ -212,15 +213,17 @@ static func hunt_on_leg(a: StringName, b: StringName) -> Dictionary:
 
 ## Venceu os bandidos de um trecho: as ordens de caça dele ficam para relatar.
 static func on_bandits_beaten(a: StringName, b: StringName) -> bool:
+	var any: bool = false
 	var o: Dictionary = hunt_on_leg(a, b)
-	if o.is_empty():
-		return false
-	o["stage"] = "vencido"
-	var q: Dictionary = GameState.find_quest(String(o["id"]))
-	if not q.is_empty():
-		GameState._log_quest(q, "Os bandidos ficaram na estrada. Falta contar ao sargento.")
-	EventBus.quest_changed.emit(String(o["id"]), "ativa")
-	return true
+	while not o.is_empty():
+		o["stage"] = "vencido"
+		var q: Dictionary = GameState.find_quest(String(o["id"]))
+		if not q.is_empty():
+			GameState._log_quest(q, "Os bandidos ficaram na estrada. Falta contar ao sargento.")
+		EventBus.quest_changed.emit(String(o["id"]), "ativa")
+		any = true
+		o = hunt_on_leg(a, b)
+	return any
 
 
 ## Novo dia: ordem com prazo vencido falha (custa mérito e reputação).
@@ -232,12 +235,23 @@ static func on_new_day() -> int:
 			o["state"] = "falhou"
 			GameState.add_merit(-1)
 			Factions.change(&"companhia", -2)
-			if o["kind"] == "despacho":
+			# Some só a carta desta ordem: se as cartas na mochila são só as das
+			# outras ordens de despacho (esta foi largada), nada é tirado.
+			if o["kind"] == "despacho" and GameState.inventory.count(&"despacho") > _other_dispatches(o):
 				GameState.inventory.consume(&"despacho")
 			GameState.finish_quest(String(o["id"]), false, "O prazo passou. O sargento anotou o seu nome, e não foi para elogiar.")
 			EventBus.world_notice.emit("Ordem perdida: %s." % o["title"])
 			failed += 1
 	return failed
+
+
+## Quantas outras ordens de despacho ativas há (cada uma tem a sua carta).
+static func _other_dispatches(o: Dictionary) -> int:
+	var n: int = 0
+	for other: Dictionary in active():
+		if other != o and other["kind"] == "despacho":
+			n += 1
+	return n
 
 
 ## Lê as ordens do save (só o que tem tipo e id).
@@ -258,5 +272,7 @@ static func read_save(data: Variant) -> Array[Dictionary]:
 		for k: String in ["qty", "reward", "deadline"]:
 			var n: Variant = d.get(k, 0)
 			o[k] = maxi(int(n), 0) if n is int or n is float else 0
+		if o["kind"] == "mantimentos" and ItemCatalog.get_item(StringName(String(o["item"]))) == null:
+			continue
 		out.append(o)
 	return out

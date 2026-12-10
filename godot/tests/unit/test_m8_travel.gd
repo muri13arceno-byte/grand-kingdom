@@ -311,7 +311,7 @@ func test_road_fight_win() -> void:
 	j.fight.finish("venceu")
 	j.fight._timer = RoadFight.OUTRO_TIME
 	await _frames(2)
-	check(GameState.coins >= coins, "o saque entra")
+	check(GameState.coins > coins, "o saque entra")
 	check(not j.choosing, "sem encontro pendente")
 	check_eq(j.travel_block(&"vau_cinzento"), "", "pode seguir viagem")
 
@@ -343,6 +343,79 @@ func test_map_screen_opens() -> void:
 	main.set_map_open(false)
 	await _frames(1)
 	check(not map.visible, "e fecha")
+
+
+func test_save_in_encounter_reopens_it() -> void:
+	var main: Node = _main()
+	await _frames(3)
+	var j: Journey = main.get_node("Journey")
+	GameState.road = {"a": &"vau_cinzento", "b": &"marco_velho", "f": 0.5, "dest": &"marco_velho"}
+	j.enter_region(WorldMap.ROAD)
+	j._start_encounter(Encounters.make("desertores", &"vau_cinzento", &"marco_velho", 0.5))
+	var d: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
+	var sheet: CharacterSheet = GameState.sheet
+	GameState.reset()
+	GameState.from_dict(d, sheet)
+	check_eq(GameState.road.get("enc"), "desertores", "o save lembra do encontro sem decisão")
+	j.choosing = false
+	j.resume_encounter()
+	check(j.choosing and j.encounter.get("kind") == "desertores", "ao carregar, volta para a mesma decisão")
+
+
+func test_mounted_road_fight_and_fall_after_win() -> void:
+	GameState.own_horse = HorseMarket.offers()[1].duplicate(true)
+	var main: Node = _main()
+	await _frames(3)
+	var j: Journey = main.get_node("Journey")
+	var player: Player = main.get_node("Player")
+	GameState.road = {"a": &"aldermarch", "b": &"vau_cinzento", "f": 0.5, "dest": &"vau_cinzento"}
+	j.enter_region(WorldMap.ROAD)
+	j._start_encounter(Encounters.make("bandidos", &"aldermarch", &"vau_cinzento", 0.5))
+	await _frames(1)
+	main._on_encounter_choice("lutar")
+	await _frames(2)
+	check(player.is_mounted(), "com cavalo próprio, a luta da estrada começa montado")
+	j.fight.finish("venceu")
+	player.fighter.state = Fighter.State.DOWN
+	await _frames(2)
+	check_eq(j.fight.result, "perdeu", "caiu depois de vencer: conta como derrota")
+
+
+func test_departure_counts_as_away_and_hunts_complete_together() -> void:
+	GameState.set_flag(&"alistado", true)
+	var main: Node = _main()
+	await _frames(3)
+	var j: Journey = main.get_node("Journey")
+	GameState.minute = 23.5 * 60.0
+	GameState.world_seed = 3
+	j.travel(&"vau_cinzento")
+	check(GameState.away_days >= 1, "passar a meia-noite viajando já conta como fora (%d)" % GameState.away_days)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	var h1: Dictionary = Orders.make("caca", "h1", rng)
+	var h2: Dictionary = h1.duplicate(true)
+	h2["id"] = "h2"
+	h1["state"] = "ativa"
+	h2["state"] = "ativa"
+	GameState.orders.append(h1)
+	GameState.orders.append(h2)
+	check(Orders.on_bandits_beaten(StringName(String(h1["a"])), StringName(String(h1["b"]))), "venceu")
+	check(h1["stage"] == "vencido" and h2["stage"] == "vencido", "todas as caças do trecho ficam cumpridas")
+
+
+func test_expired_dispatch_keeps_other_letter() -> void:
+	GameState.set_flag(&"alistado", true)
+	var a: Dictionary = _offer("despacho")
+	Orders.accept(a)
+	GameState.inventory.consume(&"despacho")  # largou a carta da A
+	var b: Dictionary = _offer("despacho")
+	b["id"] = "t_despacho_b"
+	b["deadline"] = int(a["deadline"]) + 5
+	Orders.accept(b)
+	GameState.day = int(a["deadline"]) + 1
+	Orders.on_new_day()
+	check_eq(GameState.inventory.count(&"despacho"), 1, "a carta da outra ordem fica")
+	var bad: Array[Dictionary] = Orders.read_save([{"id": "x", "kind": "mantimentos", "item": 42, "qty": 3, "to": "acampamento"}])
+	check(bad.is_empty(), "ordem de mantimentos com item que não existe é descartada")
 
 
 # ---------------------------------------------------------------- save

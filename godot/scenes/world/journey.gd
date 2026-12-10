@@ -251,6 +251,9 @@ func travel(dest: StringName) -> String:
 	if player.is_mounted():
 		player.dismount(false, true)
 	var legs: Array[Dictionary] = trip(dest)
+	# Já está na estrada enquanto o tempo passa (a ausência conta desde a partida).
+	GameState.region = WorldMap.ROAD
+	GameState.road = {"a": legs[0]["a"], "b": legs[0]["b"], "f": 0.0, "dest": dest}
 	var total_h: float = 0.0
 	for leg: Dictionary in legs:
 		var h: float = WorldMap.hours(float(leg["km"]), mounted, horse_speed())
@@ -298,9 +301,20 @@ func advance(hours: float) -> void:
 func _start_encounter(enc: Dictionary) -> void:
 	encounter = enc
 	choosing = true
+	# O save lembra do encontro em aberto: carregar volta para a mesma decisão.
+	if not GameState.road.is_empty():
+		GameState.road["enc"] = String(enc["kind"])
 	if player != null:
 		player.global_position = spawn_point()
 	encounter_opened.emit(enc)
+
+
+## Carregou um save no meio de um encontro sem decisão: abre de novo.
+func resume_encounter() -> void:
+	var r: Dictionary = GameState.road
+	if GameState.region != WorldMap.ROAD or r.is_empty() or not r.has("enc"):
+		return
+	_start_encounter(Encounters.make(String(r["enc"]), r["a"], r["b"], float(r["f"])))
 
 
 ## Escolha no encontro. Retorna o resultado (Encounters.resolve) e já começa a
@@ -312,12 +326,15 @@ func choose(choice: String) -> Dictionary:
 	if res.get("fight", false):
 		choosing = false
 		if horse != null and not player.is_mounted():
-			# A cavalo dá para lutar montado: ele está do seu lado.
+			# Com cavalo próprio, a luta começa montado.
 			horse.global_position = player.global_position + Vector3(2.0, 0, 1.0)
+			horse.rotation.y = player.rotation.y
+			player.mount_horse(horse)
 		fight.start(player, encounter)
 		line.emit("", String(res["text"]), 2.5)
 	elif res.get("done", false):
 		choosing = false
+		GameState.road.erase("enc")
 	return res
 
 
@@ -333,6 +350,7 @@ func continue_trip() -> String:
 func _on_fight_finished(result: String) -> void:
 	var enc: Dictionary = encounter
 	encounter = {}
+	GameState.road.erase("enc")
 	var text: String = ""
 	match result:
 		"venceu":

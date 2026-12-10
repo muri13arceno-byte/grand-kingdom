@@ -468,8 +468,15 @@ func _build_travel() -> void:
 	_journey.enter_region(GameState.region, not saved_pos and GameState.region != WorldMap.START)
 	if saved_pos:
 		_player.global_position = GameState.player_position
-	if GameState.region == WorldMap.ROAD:
+	if GameState.region == WorldMap.ROAD and GameState.road.has("enc"):
+		_journey.resume_encounter.call_deferred()
+	elif GameState.region == WorldMap.ROAD:
 		_hud.show_line("", "Você está no meio da estrada. Abra o mapa (M) para seguir viagem.", 5.0)
+
+
+## Duelo, briga ou luta do acampamento em andamento (não dá para viajar).
+func _combat_busy() -> bool:
+	return _yard.is_dueling() or _camp.is_busy()
 
 
 func _any_m8_screen() -> bool:
@@ -479,6 +486,8 @@ func _any_m8_screen() -> bool:
 ## Parte para um lugar do mapa. "" = partiu; senão o motivo (fica no mapa).
 func travel(dest: StringName) -> String:
 	var why: String = _journey.travel_block(dest)
+	if why.is_empty() and _combat_busy():
+		why = "Agora não: termine o que está fazendo no pátio."
 	if not why.is_empty():
 		_map.refresh()
 		return why
@@ -490,7 +499,7 @@ func travel(dest: StringName) -> String:
 
 
 func set_map_open(open: bool) -> void:
-	if open and (_journey.is_busy() or _player.fighter.is_down()):
+	if open and (_journey.is_busy() or _combat_busy() or _player.fighter.is_down()):
 		_hud.show_line("", "Agora não dá para olhar o mapa.", 2.0)
 		return
 	_map.visible = open
@@ -566,11 +575,12 @@ func _close_encounter() -> void:
 
 ## Cama paga (estalagem, palheiro): só cobra se dormiu.
 func _sleep_paid(where: String, price: int) -> void:
-	if GameState.coins < price:
+	# Paga antes (a taxa da noite não come o dinheiro da cama); devolve se não dormiu.
+	if not GameState.add_coins(-price):
 		_hud.show_line("", "Falta dinheiro: são %s." % CharacterOptions.money_text(price), 3.0)
 		return
-	if sleep(where) == where and price > 0:
-		GameState.add_coins(-price)
+	if sleep(where) != where:
+		GameState.add_coins(price)
 
 
 func _back_to_title() -> void:

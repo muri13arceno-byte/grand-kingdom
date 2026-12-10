@@ -48,16 +48,18 @@ func _run() -> void:
 			orders.call(&"accept", o)
 
 	# 1. Quadro de ordens ao lado do sargento.
-	if _want("m8_quadro"):
+	if _want("m8_quadro") or _want("m8_ordens"):
 		var board: Vector3 = j.get(&"BOARD_SPOT")
 		player.global_position = board + Vector3(1.6, 0.1, 1.8)
 		await _physics(10)
 		_look(board + Vector3(4.2, 2.0, 4.6), board + Vector3(0, 1.3, 0))
 		await _frames(8)
-		_save("m8_quadro.png")
+		if _want("m8_quadro"):
+			_save("m8_quadro.png")
 		main.call(&"set_orders_open", true)
 		await _frames(8)
-		_save("m8_ordens.png")
+		if _want("m8_ordens"):
+			_save("m8_ordens.png")
 		main.call(&"set_orders_open", false)
 
 	# 2. Curral do Yesun e a feira.
@@ -109,7 +111,7 @@ func _run() -> void:
 	for spec: Array in [[&"vau_cinzento", "m8_vau", Vector3(-26, 13.0, 30), Vector3(0, 0.0, -4)],
 			[&"marco_velho", "m8_marco", Vector3(14, 6.5, 30), Vector3(-2, 1.0, 4)],
 			[&"acampamento", "m8_acampamento", Vector3(12, 8.0, 34), Vector3(0, 1.0, 0)]]:
-		if not _want(spec[1]):
+		if not _want(spec[1]) and not (spec[0] == &"vau_cinzento" and _want("m8_vau_gente")):
 			continue
 		gs.set(&"road", {})
 		j.call(&"enter_region", spec[0])
@@ -119,7 +121,8 @@ func _run() -> void:
 		var o: Vector3 = load("res://scripts/travel/world_map.gd").call(&"origin", spec[0])
 		_look(o + spec[2], o + spec[3])
 		await _frames(10)
-		_save(spec[1] + ".png")
+		if _want(spec[1]):
+			_save(spec[1] + ".png")
 		# Perto do contato / das pessoas.
 		if spec[0] == &"vau_cinzento" and _want("m8_vau_gente"):
 			var region: Node = j.get(&"region")

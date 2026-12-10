@@ -532,7 +532,10 @@ static func _read_road(v: Variant) -> Dictionary:
 	if WorldMap.road_between(a, b).is_empty() or not WorldMap.can_enter(dest):
 		return {}
 	var f: Variant = d.get("f", 0.5)
-	return {"a": a, "b": b, "f": clampf(float(f), 0.0, 1.0) if f is int or f is float else 0.5, "dest": dest}
+	var out: Dictionary = {"a": a, "b": b, "f": clampf(float(f), 0.0, 1.0) if f is int or f is float else 0.5, "dest": dest}
+	if Encounters.KINDS.has(str(d.get("enc", ""))):
+		out["enc"] = str(d["enc"])
+	return out
 
 
 ## Missão do save: saves de antes do M5 só tinham "done".

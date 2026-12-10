@@ -132,6 +132,9 @@ func _physics_process(delta: float) -> void:
 			else:
 				fight_count.emit(_standing(), foes.size())
 		Phase.OUTRO:
+			# Caiu sangrando depois de vencer ou fugir: conta como derrota (uma vez).
+			if result != "perdeu" and player.fighter.is_down():
+				result = "perdeu"
 			if _timer >= OUTRO_TIME:
 				phase = Phase.IDLE
 				fight_started.emit("", [] as Array[Fighter])

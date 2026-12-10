@@ -57,7 +57,9 @@ func _ready() -> void:
 func refresh() -> void:
 	_clear(_offers)
 	_clear(_mine)
-	for o: Dictionary in Orders.offers():
+	for offer: Dictionary in Orders.offers():
+		# Aceita: mostra os termos guardados (o que vale é o que foi aceito).
+		var o: Dictionary = offer if Orders.find(String(offer["id"])).is_empty() else Orders.find(String(offer["id"]))
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override(&"separation", 10)
 		_offers.add_child(row)
