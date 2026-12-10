@@ -354,6 +354,11 @@ func test_field_battle_spawns_squads_with_lod() -> void:
 	w.step(0.016, f)
 	check(not blade.visible, "saiu da guarda no meio: arma guardada")
 	w.poser.stance_target = 1.0
+	w.step(0.016, f)
+	w.fighter._take(9999.0, 0.0)
+	check(w.fighter.is_down() and w.tier == 1, "caiu sem trocar de nível")
+	w.step(0.016, f)
+	check(not blade.visible, "caído no meio: arma some")
 	# Contorno some mais cedo na batalha.
 	var cam: Camera3D = player.get_camera_rig().find_child("Camera3D", true, false)
 	var outline: ScreenOutline = cam.find_child("ScreenOutline", true, false) as ScreenOutline
