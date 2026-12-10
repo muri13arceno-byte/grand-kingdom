@@ -58,8 +58,11 @@ func setup(world: Node3D) -> void:
 	stage = world
 	sun = world.get_node_or_null(^"Sun") as DirectionalLight3D
 	var we: WorldEnvironment = world.get_node_or_null(^"WorldEnvironment") as WorldEnvironment
-	if we != null:
-		env = we.environment
+	if we != null and we.environment != null:
+		# Cópia própria (com céu próprio): o título usa a mesma cena do palco e não
+		# pode herdar a luz/neblina do último quadro de jogo.
+		env = we.environment.duplicate(true) as Environment
+		we.environment = env
 		sky = env.sky.sky_material as ProceduralSkyMaterial if env.sky != null else null
 	moon = DirectionalLight3D.new()
 	moon.name = "Moon"
