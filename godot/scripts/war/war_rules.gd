@@ -343,3 +343,19 @@ static func auto_winner(valdoria: float, graumark: float, roll: float) -> int:
 	if total <= 0.0:
 		return 1
 	return 0 if roll < valdoria / total else 1
+
+
+# ---------------------------------------------------------------- comando
+
+## Oficiais de Valdória por esquadrão: [nome, patente, mérito].
+const OFFICERS: Dictionary[StringName, Array] = {
+	&"inf": ["Sargento Brunn", 4, 30],
+	&"arq": ["Cabo Wessel", 3, 16],
+	&"cav": ["Sir Aldric Vane", 6, 40],
+	&"ram": ["Cabo Ottmar", 3, 14],
+}
+
+
+## Manda quem tem a patente mais alta; na mesma patente, quem tem mais mérito.
+static func outranks(rank: int, merit: int, other_rank: int, other_merit: int) -> bool:
+	return rank > other_rank or (rank == other_rank and merit > other_merit)

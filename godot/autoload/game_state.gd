@@ -56,6 +56,8 @@ var away_days: int = 0
 ## M9: a sua lança (Troops) e o resultado das batalhas já lutadas (id → "venceu"/"perdeu").
 var troops: Array[Dictionary] = []
 var battles: Dictionary = {}
+## M9: a guerra em andamento (Campaign): próximas batalhas e o que já aconteceu.
+var war: Dictionary = {}
 ## Dias fora do Pátio sem ordem até contar como falta.
 const AWAY_GRACE: int = 2
 
@@ -92,6 +94,7 @@ func reset() -> void:
 	away_days = 0
 	troops.clear()
 	battles.clear()
+	war = {}
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -333,6 +336,8 @@ func advance_minutes(amount: float) -> void:
 			_new_day()
 		if full_hour:
 			EventBus.hour_passed.emit(Calendar.hour(minute))
+			for note: String in Campaign.tick():
+				EventBus.world_notice.emit(note)
 		var now_weather: StringName = weather()
 		if now_weather != before_weather:
 			EventBus.weather_changed.emit(now_weather)
@@ -448,6 +453,7 @@ func to_dict() -> Dictionary:
 		"region": String(region), "road": road.duplicate(true), "orders": orders.duplicate(true),
 		"own_horse": own_horse.duplicate(true), "away_days": away_days,
 		"troops": troops.duplicate(true), "battles": battles.duplicate(true),
+		"war": war.duplicate(true),
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -519,6 +525,7 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 		for k: Variant in fought:
 			if fought[k] is String:
 				battles[str(k)] = fought[k]
+	war = Campaign.read_save(data.get("war", {}))
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

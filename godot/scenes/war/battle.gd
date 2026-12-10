@@ -86,6 +86,8 @@ var _climb_timer: Array[float] = [0.0, 0.0]
 var _return_pos: Vector3 = Vector3.ZERO
 var _outline_saved: Vector2 = Vector2(-1, -1)
 var _enemy_plan_timer: float = 0.0
+var _marshal_timer: float = 0.0
+var _horse: Horse = null
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _wall_guard: Array[Squad] = []
 
@@ -113,9 +115,9 @@ static func start_block(id: String) -> String:
 		return "Essa batalha não existe."
 	if not GameState.has_flag(&"alistado"):
 		return "Primeiro se aliste na Companhia, no Pátio das Levas."
-	var hour: float = GameState.minute / 60.0
-	if hour < 6.0 or hour >= 17.0:
-		return "Ninguém marcha no escuro. O Marechal reúne a tropa ao amanhecer (espere com T)."
+	# Batalha só com invasão ou guerra, quando o exército chama (sem hora marcada).
+	if not Campaign.is_open(id):
+		return Campaign.status(id)
 	return ""
 
 
@@ -136,9 +138,10 @@ func start(id: String, instant: bool = false) -> bool:
 		player.dismount(false, true)
 	player.global_position = ORIGIN + (Vector3(-14.0, 0.1, 50.0) if mode == &"campo" else Vector3(-12.0, 0.1, 44.0))
 	player.velocity = Vector3.ZERO
+	player.get_model().rotation.y = PI
+	_mount_player()
 	player.in_fight = true
 	player.fighter.opponents = []
-	player.get_model().rotation.y = PI
 	_set_outline(true)
 	_plan_spawns()
 	state = State.DEPLOY
@@ -174,6 +177,7 @@ func _reset_counters() -> void:
 	selected.clear()
 	_wall_guard.clear()
 	_enemy_plan_timer = 0.0
+	_marshal_timer = 0.0
 	arrows.clear()
 
 
@@ -232,6 +236,11 @@ func _add_squad(id: StringName, text: String, side: int, kind: int, n: int, at: 
 func _make_squad(id: StringName, text: String, side: int, kind: int, at: Vector3, face: Vector3) -> Squad:
 	var s: Squad = Squad.new(id, text, side, kind)
 	s.place(ORIGIN + Vector3(at.x, 0.0, at.z), face)
+	if side == 0 and WarRules.OFFICERS.has(id):
+		var o: Array = WarRules.OFFICERS[id]
+		s.officer = String(o[0])
+		s.officer_rank = int(o[1])
+		s.officer_merit = int(o[2])
 	s.routed.connect(_on_routed)
 	squads.append(s)
 	if side == 0:
@@ -447,6 +456,7 @@ func step(delta: float) -> void:
 	for s: Squad in squads:
 		enemies[1 - s.side].append(s)
 	_enemy_general(delta)
+	_marshal_general(delta)
 	for s: Squad in squads:
 		if s.kind == WarRules.Kind.ARIETE and mode == &"cerco":
 			_tick_ram_squad(s, delta)
@@ -840,15 +850,28 @@ func _set_outline(battle_on: bool) -> void:
 func select_squad(index: int) -> String:
 	selected.clear()
 	if index < 0 or index >= mine.size():
-		return "Ordens para todos."
-	selected.append(mine[index])
-	return "Ordens para: %s." % mine[index].label
+		return "Ordens para todos os seus."
+	var s: Squad = mine[index]
+	if not player_commands(s):
+		return "Quem manda em %s é %s." % [s.label, s.officer]
+	selected.append(s)
+	return "Ordens para: %s." % s.label
+
+
+## Você manda no esquadrão? A sua lança sempre; os outros só se você supera
+## o oficial deles (patente, e na mesma patente o mérito).
+func player_commands(s: Squad) -> bool:
+	if s.side != 0:
+		return false
+	if s.is_player_band or s.officer_rank < 0:
+		return true
+	return WarRules.outranks(GameState.rank, GameState.merit, s.officer_rank, s.officer_merit)
 
 
 func _targets() -> Array[Squad]:
 	var out: Array[Squad] = []
 	for s: Squad in (selected if not selected.is_empty() else mine):
-		if not s.is_out():
+		if not s.is_out() and player_commands(s):
 			out.append(s)
 	return out
 
@@ -935,6 +958,35 @@ func _enemy_general(delta: float) -> void:
 				if (any_engaged or elapsed > 45.0) and s.order != WarRules.Order.CARREGAR:
 					s.set_order(WarRules.Order.CARREGAR)
 					line.emit("", "A cavalaria de Graumark saiu a galope!", 3.0)
+
+
+## O Marechal manda nos esquadrões de Valdória que não ouvem você: segura,
+## manda a infantaria, solta a cavalaria quando a briga começa; no cerco,
+## aríete e escadas para a frente e todos para a praça.
+func _marshal_general(delta: float) -> void:
+	_marshal_timer -= delta
+	if _marshal_timer > 0.0:
+		return
+	_marshal_timer = 1.0
+	var any_engaged: bool = false
+	for s: Squad in squads:
+		if s.engaged:
+			any_engaged = true
+	for s: Squad in mine:
+		if s.is_out() or player_commands(s) or s.order == WarRules.Order.CARREGAR:
+			continue
+		var go: bool = false
+		match s.kind:
+			WarRules.Kind.INFANTARIA:
+				go = elapsed > (12.0 if mode == &"campo" else 6.0) or siege_phase >= WarRules.SiegePhase.PRACA
+			WarRules.Kind.ARIETE:
+				go = elapsed > 4.0
+			WarRules.Kind.CAVALARIA:
+				go = any_engaged or elapsed > 40.0
+		if go:
+			s.set_order(WarRules.Order.CARREGAR)
+			line.emit(s.officer, "%s, avante!" % s.label, 2.5)
+			changed.emit()
 
 
 # ---------------------------------------------------------------- cerco
@@ -1077,6 +1129,9 @@ func _enter_plaza() -> void:
 			i += 1
 		k += 1
 	if player != null:
+		if player.mount != null:
+			player.mount.global_position = gate_in + Vector3(0, 0.0, 3.5)
+			player.mount.rotation.y = PI
 		player.global_position = gate_in + Vector3(0, 0.1, 3.5)
 		player.velocity = Vector3.ZERO
 		player.get_model().rotation.y = PI
@@ -1207,8 +1262,30 @@ func report() -> Dictionary:
 		"return": _return_pos}
 
 
+## A cavalo, se a patente e o mérito deixam e você escolheu (Campaign): o seu
+## cavalo, ou o Castanho da Companhia emprestado.
+func _mount_player() -> void:
+	if not Campaign.rides():
+		return
+	_horse = Horse.new()
+	if not GameState.own_horse.is_empty():
+		HorseMarket.dress(_horse, GameState.own_horse)
+	_horse.name = "CavaloDaBatalha"
+	add_child(_horse)
+	_horse.global_position = player.global_position
+	_horse.rotation.y = PI
+	if not player.mount_horse(_horse):
+		_horse.queue_free()
+		_horse = null
+
+
 ## Desmonta tudo e devolve o contorno.
 func cleanup() -> void:
+	if _horse != null:
+		if player != null and player.mount == _horse:
+			player.dismount(false, true)
+		_horse.queue_free()
+		_horse = null
 	for u: BattleSoldier in soldiers:
 		if is_instance_valid(u):
 			u.queue_free()
@@ -1263,9 +1340,13 @@ static func apply_report(rep: Dictionary) -> PackedStringArray:
 	Troops.after_battle(fallen, rep.get("troop_kills", {}))
 	if not fallen.is_empty():
 		out.append("Da sua lança caíram: %s." % ", ".join(PackedStringArray(fallen)))
+	var could_ride: bool = Campaign.can_ride()
 	var new_rank: int = Troops.rank_for_merit(GameState.merit, GameState.rank)
 	if new_rank > GameState.rank and GameState.promote(Ranks.MAX_RANK_WAR):
 		out.append("O Marechal te chamou na frente de todos: agora você é %s." % Ranks.label(GameState.rank))
+	if Campaign.can_ride() and not could_ride:
+		out.append("Agora você pode ir à batalha a cavalo (escolha na mesa do Marechal).")
+	Campaign.after_battle(id, String(rep.get("result", "")))
 	GameState.away_days = 0
 	GameState.advance_minutes(180.0)
 	return out

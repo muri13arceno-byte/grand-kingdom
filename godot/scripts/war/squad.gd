@@ -38,6 +38,11 @@ var is_player_band: bool = false
 var on_wall: bool = false
 var size_at_start: int = 0
 var lost: int = 0
+## Oficial que manda no esquadrão (manda quem tem a patente mais alta e mais
+## mérito: se você supera o oficial, o esquadrão ouve você).
+var officer: String = ""
+var officer_rank: int = -1
+var officer_merit: int = 0
 var _leader: Node3D = null
 
 const ENGAGE_DIST: float = 9.0

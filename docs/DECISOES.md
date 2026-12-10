@@ -142,7 +142,8 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
 
 ## 2026-12-10 — M9 Guerra
 - **Ideias do usuário aplicadas:** soldados em esquadrões que seguem um líder (só o esquadrão escolhe o caminho); LOD pela distância da câmera (contorno some, sombra simples, animação em taxa menor); cerco por fases (aríete e escadas sob flechas, portão, praça central).
-- **Escolhas de Claude pelas opções recomendadas (o usuário pode trocar):** o jogador comanda todos os esquadrões de Valdória (alternativa: só a própria lança); a sua lança segue você por padrão; duas batalhas fixas sempre disponíveis entre 6h e 17h, repetíveis com recompensa menor (alternativa: batalhas que aparecem no mapa com os exércitos); a fase 3 do cerco começa com um corte para dentro do portão (alternativa: entrar andando); você luta a pé; sem salvar no meio da batalha; promoção até Sargento por mérito de guerra.
+- **Escolhas do usuário (2026-12-10):** manda quem tem a patente mais alta e mais mérito entre os presentes (você manda na sua lança e nos esquadrões cujo oficial supera; o resto segue o Marechal); batalhas só em guerra ou invasão, sem horário, no ritmo do jogo; no começo a pé, e com patente e mérito dá para escolher a cavalo; sem salvar no meio da batalha.
+- **Escolhas de Claude pelas opções recomendadas (o usuário pode trocar):** a sua lança segue você por padrão; a fase 3 do cerco começa com um corte para dentro do portão (alternativa: entrar andando); promoção até Sargento por mérito de guerra.
 - **Decidido por Claude (pode mudar):**
   - Regras em `WarRules` (`godot/scripts/war/war_rules.gd`), lança em `Troops`, esquadrão em `Squad`, batalha em `Battle` (montada longe, em x=5000).
   - Moral começa em 100, foge abaixo de 20. Perdas pesam 70 (proporcional ao tamanho), líder caído −10, vizinho em fuga −5, inimigo em fuga +8. Liderança perto (15 m) segura a moral.
@@ -151,4 +152,7 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Cerco: portão 100 de vida, aríete com 6 homens anda 1,2 m/s e bate a cada 2,8 s (7,5 de dano com equipe cheia); escada leva 6 s para subir com 2 homens no pé, um homem sobe a cada 1,4 s; praça tomada em 15 s sem defensor a 9 m.
   - Lança: recruta 3, soldado 5, veterano 6, cabo 10, sargento 16. Infante 24 cobres e 1/dia; arqueiro 34 e 2/dia. Mérito de guerra: veterano 10, cabo 15, sargento 22, uma patente por batalha.
   - Saque: 14 cobres na 1ª vitória, 6 nas seguintes, +2 por abate seu. Cair na batalha não mata: acorda no acampamento com 25% de vida, com a bolsa.
+  - Guerra em `Campaign` (`godot/scripts/war/campaign.gd`): invasão a cada 5 a 8 dias (a primeira em 2 a 4), a qualquer hora; o exército espera 18 h (cerco 30 h). Sem você, Valdória vence 55% das invasões e 35% dos cercos, e você perde 1 de mérito se estiver alistado. Vencer em Sorvale marca o cerco 2 dias depois; Rocabrava tomada não volta.
+  - Oficiais: Sargento Brunn (Sargento, mérito 30), Cabo Wessel (Cabo, 16), Cabo Ottmar (Cabo, 14), Sir Aldric Vane (Cavaleiro, 40). Empate não tira o comando do oficial. O Marechal solta a infantaria aos 12 s (cerco 6 s), o aríete aos 4 s e a cavalaria quando a briga começa ou aos 40 s.
+  - A cavalo: Cabo de Lança, ou Veterano com 18 de mérito. Sem cavalo próprio, a Companhia empresta o Castanho.
   - Personagem novo: Marechal Hartwin Strand (52 anos, grisalho, cicatriz na sobrancelha), feito com a ficha. Teclas novas na batalha: F1 a F5 e 5, 6, 7.

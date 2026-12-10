@@ -13,6 +13,14 @@ func before_each() -> void:
 	GameState.start_new_game(CharacterOptions.murilo())
 	GameState.set_flag(&"alistado", true)
 	GameState.minute = 9.0 * 60.0
+	_open_war()
+
+
+## As duas batalhas chamando agora (a guerra de verdade marca sozinha).
+func _open_war() -> void:
+	Campaign.ensure()
+	GameState.war["invasion_at"] = Campaign.now_abs() - 60.0
+	GameState.war["siege_at"] = Campaign.now_abs() - 60.0
 
 
 func after_each() -> void:
@@ -352,6 +360,8 @@ func test_orders_and_formations() -> void:
 	var main: Node = _main()
 	await _frames(2)
 	var b: Battle = main.get_node(^"Battle")
+	GameState.rank = 4  # Sargento com muito mérito: manda em quase todos
+	GameState.merit = 99
 	main.call(&"start_battle", "campo_sorvale", true)
 	b.select_squad(0)
 	check(b.give_order(1) == "Carregar!", "carregar")
@@ -365,7 +375,10 @@ func test_orders_and_formations() -> void:
 	b.select_squad(-1)
 	b.give_order(3)
 	for s: Squad in b.mine:
-		check_eq(s.order, WarRules.Order.SEGUIR, "todos seguem você")
+		if s.kind == WarRules.Kind.CAVALARIA:
+			check(s.order != WarRules.Order.SEGUIR, "a cavalaria é do Sir Aldric")
+		else:
+			check_eq(s.order, WarRules.Order.SEGUIR, "os seus seguem você")
 	# A infantaria carregando chega até o inimigo e a luta começa.
 	b.select_squad(0)
 	b.give_order(1)
@@ -405,6 +418,8 @@ func test_siege_phases() -> void:
 	var main: Node = _main()
 	await _frames(2)
 	var b: Battle = main.get_node(^"Battle")
+	GameState.rank = 4
+	GameState.merit = 99
 	main.call(&"start_battle", "cerco_rocabrava", true)
 	check_eq(b.siege_phase, WarRules.SiegePhase.APROXIMACAO, "fase 1")
 	var ram: Squad = b.mine[2]
@@ -473,9 +488,110 @@ func test_war_table_in_camp() -> void:
 	hire.pressed.emit()
 	check_eq(Troops.count(), 1, "recrutou pela mesa")
 	main.call(&"set_war_open", false)
-	# De noite ninguém marcha.
+	# Sem hora marcada: chamou, vai, mesmo de noite.
 	GameState.minute = 22.0 * 60.0
-	check(not Battle.start_block("campo_sorvale").is_empty(), "à noite não")
+	_open_war()
+	check(Battle.start_block("campo_sorvale").is_empty(), "de noite também, se o exército chamou")
 	GameState.reset()
 	GameState.minute = 9.0 * 60.0
 	check(not Battle.start_block("campo_sorvale").is_empty(), "sem alistar não")
+
+
+# ---------------------------------------------------------------- mudanças do usuário
+
+func test_war_comes_in_its_own_time() -> void:
+	GameState.war = {}
+	GameState.merit = 5
+	Campaign.ensure()
+	check(not Campaign.is_open(Campaign.INVASION), "no começo, nada de batalha")
+	check(not Battle.start_block(Campaign.INVASION).is_empty(), "sem invasão não se luta")
+	check(not Battle.start_block(Campaign.SIEGE).is_empty(), "sem vencer em Sorvale, nada de cerco")
+	var wait: float = Campaign.opens_at(Campaign.INVASION) - Campaign.now_abs()
+	check(wait >= Calendar.MINUTES_PER_DAY, "a coluna leva dias para chegar")
+	# O tempo passa até Graumark chegar: o Marechal chama.
+	var heard: Array[String] = []
+	var catch: Callable = func(t: String) -> void: heard.append(t)
+	EventBus.world_notice.connect(catch)
+	GameState.advance_minutes(wait + 61.0)
+	check(Campaign.is_open(Campaign.INVASION), "invasão: o exército chama")
+	check(heard.any(func(t: String) -> bool: return t.contains("Toque de reunir")), "aviso do toque de reunir")
+	check(Battle.start_block(Campaign.INVASION).is_empty(), "agora dá para lutar")
+	# Ninguém apareceu: a batalha acontece sem você e custa mérito.
+	GameState.advance_minutes(Campaign.WINDOW_HOURS[Campaign.INVASION] * 60.0 + 60.0)
+	EventBus.world_notice.disconnect(catch)
+	check(not Campaign.is_open(Campaign.INVASION), "a janela fechou")
+	check(heard.any(func(t: String) -> bool: return t.contains("sem você")), "lutaram sem você")
+	check_eq(GameState.merit, 4, "o Marechal deu pela falta")
+	check(Campaign.opens_at(Campaign.INVASION) > Campaign.now_abs(), "a próxima invasão já tem data")
+	# Vencer em Sorvale abre o cerco 2 dias depois; tomar Rocabrava encerra.
+	GameState.war["siege_at"] = -1.0
+	Campaign.after_battle(Campaign.INVASION, "venceu")
+	var siege: float = Campaign.opens_at(Campaign.SIEGE)
+	check(siege > Campaign.now_abs() + Calendar.MINUTES_PER_DAY, "o contra-ataque sai depois")
+	Campaign.after_battle(Campaign.SIEGE, "venceu")
+	check(bool(GameState.war["rocabrava"]), "Rocabrava retomada")
+	check_eq(Campaign.opens_at(Campaign.SIEGE), -1.0, "não tem outro cerco")
+	# O save guarda a guerra.
+	var d: Dictionary = JSON.parse_string(JSON.stringify(GameState.to_dict()))
+	var sheet: CharacterSheet = GameState.sheet
+	GameState.reset()
+	GameState.from_dict(d, sheet)
+	check(bool(GameState.war.get("rocabrava", false)), "a guerra volta do save")
+
+
+func test_command_goes_by_rank_and_merit() -> void:
+	check(WarRules.outranks(4, 10, 3, 50), "patente mais alta manda")
+	check(WarRules.outranks(4, 31, 4, 30), "mesma patente: mais mérito manda")
+	check(not WarRules.outranks(4, 30, 4, 30), "empate não tira o comando")
+	var main: Node = _main()
+	await _frames(2)
+	var b: Battle = main.get_node(^"Battle")
+	GameState.rank = 1
+	GameState.merit = 6
+	main.call(&"start_battle", "campo_sorvale", true)
+	var band: Squad = b.mine[3]
+	check(band.is_player_band and b.player_commands(band), "a sua lança é sua")
+	for i: int in 3:
+		check(not b.player_commands(b.mine[i]), "%s tem oficial acima de você" % b.mine[i].label)
+	check(b.select_squad(0).contains("Sargento Brunn"), "F1: quem manda é o sargento")
+	b.select_squad(-1)
+	b.give_order(1)
+	check_eq(band.order, WarRules.Order.CARREGAR, "F5 vale para os seus")
+	check(b.mine[1].order != WarRules.Order.CARREGAR, "os arqueiros não ouvem você")
+	# O Marechal manda nos outros: a infantaria sai sozinha.
+	b.elapsed = 20.0
+	b._marshal_general(1.0)
+	check_eq(b.mine[0].order, WarRules.Order.CARREGAR, "o Marechal soltou a infantaria")
+	b.cleanup()
+	# Sargento com muito mérito: manda em infantaria e arqueiros, não no cavaleiro.
+	GameState.rank = 4
+	GameState.merit = 31
+	_open_war()
+	main.call(&"start_battle", "campo_sorvale", true)
+	check(b.player_commands(b.mine[0]) and b.player_commands(b.mine[1]), "agora você manda neles")
+	check(not b.player_commands(b.mine[2]), "a cavalaria é do Sir Aldric")
+
+
+func test_ride_after_rank_and_merit() -> void:
+	GameState.rank = 1
+	Campaign.set_ride(true)
+	check(not Campaign.can_ride() and not Campaign.rides(), "no começo, a pé")
+	GameState.rank = 2
+	GameState.merit = Campaign.RIDE_VETERAN_MERIT
+	check(Campaign.can_ride(), "veterano com muito mérito pode ir a cavalo")
+	GameState.rank = 3
+	GameState.merit = 0
+	check(Campaign.can_ride(), "cabo pode ir a cavalo")
+	Campaign.set_ride(true)
+	var main: Node = _main()
+	await _frames(2)
+	var b: Battle = main.get_node(^"Battle")
+	var player: Player = main.get_node("Player")
+	main.call(&"start_battle", "campo_sorvale", true)
+	check(player.is_mounted(), "na batalha a cavalo (emprestado da Companhia)")
+	b.cleanup()
+	check(not player.is_mounted(), "desce no fim")
+	Campaign.set_ride(false)
+	_open_war()
+	main.call(&"start_battle", "campo_sorvale", true)
+	check(not player.is_mounted(), "escolheu ir a pé")

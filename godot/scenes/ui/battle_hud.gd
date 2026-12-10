@@ -8,6 +8,7 @@ signal report_closed
 
 const COL_MINE: Color = Color("#2C4E8A")
 const COL_THEIRS: Color = Color("#5A3A30")
+const COL_OTHER: Color = Color("#3E4A5C")
 
 var battle: Battle
 var _mine: VBoxContainer
@@ -103,12 +104,13 @@ func refresh() -> void:
 		return
 	_clear(_mine)
 	_clear(_theirs)
-	_mine.add_child(_shadow_label(17, Color("#BFD3F2"), "Valdória (você comanda)"))
+	_mine.add_child(_shadow_label(17, Color("#BFD3F2"), "Valdória"))
 	for i: int in battle.mine.size():
 		var s: Squad = battle.mine[i]
 		var chosen: bool = battle.selected.has(s) or battle.selected.is_empty()
-		_mine.add_child(_squad_row("F%d" % (i + 1), s, chosen, COL_MINE))
-	_mine.add_child(_shadow_label(14, Color("#DDE6F2"), "F5 · todos"))
+		var yours: bool = battle.player_commands(s)
+		_mine.add_child(_squad_row("F%d" % (i + 1), s, chosen and yours, COL_MINE if yours else COL_OTHER))
+	_mine.add_child(_shadow_label(14, Color("#DDE6F2"), "F5 · todos os seus"))
 	_theirs.add_child(_shadow_label(17, Color("#F2C9BF"), "Graumark"))
 	for s: Squad in battle.squads:
 		if s.side == 1 and s.size_at_start > 0:
@@ -144,6 +146,8 @@ func _squad_row(key: String, s: Squad, chosen: bool, col: Color) -> Control:
 	var l: Label = _shadow_label(15, Color.WHITE, "%s · %d/%d" % [head, s.alive_count(), s.size_at_start])
 	v.add_child(l)
 	var info: String = "%s · %s · %s" % [WarRules.FORMATION_LABELS.get(s.formation, ""), WarRules.ORDER_LABELS.get(s.order, ""), state]
+	if s.side == 0 and not battle.player_commands(s):
+		info += " · manda: %s" % s.officer
 	if s.kind == WarRules.Kind.ARQUEIROS:
 		info += " · " + ("atirando" if s.fire_at_will else "fogo seguro")
 	v.add_child(_shadow_label(13, Color(1, 1, 1, 0.85), info))

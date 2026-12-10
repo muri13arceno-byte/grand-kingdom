@@ -23,7 +23,14 @@ func _run() -> void:
 	gs.set(&"world_seed", 1187)
 	gs.call(&"set_flag", &"alistado", true)
 	gs.set(&"coins", 260)
-	gs.set(&"rank", 1)
+	gs.set(&"rank", 4)
+	gs.set(&"merit", 99)
+	# A guerra chamando agora (no jogo ela marca sozinha).
+	var campaign: Script = load("res://scripts/war/campaign.gd")
+	campaign.call(&"ensure")
+	var now: float = campaign.call(&"now_abs")
+	(gs.get(&"war") as Dictionary)["invasion_at"] = now - 60.0
+	(gs.get(&"war") as Dictionary)["siege_at"] = now - 60.0
 	var main: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(main)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -71,6 +78,8 @@ func _run() -> void:
 
 	# 2. Batalha no campo do Sorvale.
 	if _want("m9_campo") or _want("m9_choque") or _want("m9_perto") or _want("m9_relatorio"):
+		gs.set(&"rank", 1)  # soldado: manda só na lança, o resto é do Marechal
+		gs.set(&"merit", 6)
 		_look(origin + Vector3(0, 30, 80), origin)
 		var err: String = main.call(&"start_battle", "campo_sorvale", true)
 		if not err.is_empty():
@@ -88,7 +97,7 @@ func _run() -> void:
 		# Todos carregam (F5 + 1).
 		b.call(&"select_squad", 5)
 		b.call(&"give_order", 1)
-		for k: int in 30:
+		for k: int in 60:
 			await _physics(30)
 			if _engaged(b) >= 20:
 				break
@@ -120,6 +129,9 @@ func _run() -> void:
 	# 3. O cerco de Rocabrava.
 	if _want("m9_cerco") or _want("m9_ariete") or _want("m9_escadas") or _want("m9_praca"):
 		gs.set(&"minute", 10.0 * 60.0)
+		gs.set(&"rank", 4)
+		gs.set(&"merit", 99)
+		(gs.get(&"war") as Dictionary)["siege_at"] = campaign.call(&"now_abs") - 60.0
 		_look(origin + Vector3(0, 30, 90), origin)
 		var err2: String = main.call(&"start_battle", "cerco_rocabrava", true)
 		if not err2.is_empty():
@@ -164,6 +176,22 @@ func _run() -> void:
 			_save("m9_praca.png")
 		if b.call(&"is_busy"):
 			b.call(&"cleanup")
+
+	# 4. A cavalo (Cabo de Lança escolhe ir montado).
+	if _want("m9_cavalo"):
+		gs.set(&"rank", 3)
+		campaign.call(&"set_ride", true)
+		(gs.get(&"war") as Dictionary)["invasion_at"] = campaign.call(&"now_abs") - 60.0
+		var err3: String = main.call(&"start_battle", "campo_sorvale", true)
+		if not err3.is_empty():
+			printerr("Batalha a cavalo não começou: ", err3)
+			_failed = true
+		await _physics(40)
+		var at: Vector3 = player.global_position + Vector3(0, 1.6, 0)
+		_look(at + Vector3(-3.6, 0.6, -4.6), at + Vector3(0, -0.3, 0))
+		await _frames(8)
+		_save("m9_cavalo.png")
+		b.call(&"cleanup")
 	quit(1 if _failed else 0)
 
 

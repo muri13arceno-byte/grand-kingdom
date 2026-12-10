@@ -11,6 +11,7 @@ var _battles: VBoxContainer
 var _band: VBoxContainer
 var _status: Label
 var _coins: Label
+var _ride: Button
 
 
 func _ready() -> void:
@@ -27,7 +28,7 @@ func _ready() -> void:
 	v.add_theme_constant_override(&"separation", 8)
 	add_child(v)
 	v.add_child(UiTheme.title_label("Mesa de guerra do Marechal Strand", 30))
-	var note: Label = UiTheme.small_label("\"A guerra não espera ninguém, soldado. Escolha onde quer sangrar.\" Na batalha você comanda os esquadrões de Valdória: F1 a F4 escolhem um, F5 todos; 1 Carregar · 2 Segurar aqui · 3 Seguir você · 4 Recuar · 5 Avançar · 6 Formação · 7 Arqueiros atiram ou seguram.", 16)
+	var note: Label = UiTheme.small_label("\"Quando Graumark vem, a gente vai. Não antes.\" Na batalha manda quem tem a patente mais alta e mais mérito: você comanda a sua lança e os esquadrões cujo oficial você supera; o resto segue o Marechal. F1 a F4 escolhem um, F5 todos os seus; 1 Carregar · 2 Segurar aqui · 3 Seguir você · 4 Recuar · 5 Avançar · 6 Formação · 7 Arqueiros atiram ou seguram.", 16)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(1120, 0)
 	v.add_child(note)
@@ -35,6 +36,12 @@ func _ready() -> void:
 	_battles = VBoxContainer.new()
 	_battles.add_theme_constant_override(&"separation", 8)
 	v.add_child(_battles)
+	_ride = Button.new()
+	_ride.name = "Cavalo"
+	_ride.pressed.connect(func() -> void:
+		Campaign.set_ride(not Campaign.rides())
+		refresh())
+	v.add_child(_ride)
 	v.add_child(HSeparator.new())
 	v.add_child(UiTheme.title_label("Sua lança", 22))
 	_band = VBoxContainer.new()
@@ -82,8 +89,10 @@ func refresh() -> void:
 		b.custom_minimum_size = Vector2(150, 0)
 		b.pressed.connect(func() -> void: battle_chosen.emit(id))
 		row.add_child(b)
-		if not why.is_empty():
-			col.add_child(UiTheme.small_label(why, 14, UiTheme.DANGER))
+		# O que se sabe da guerra (aberta, quando vem, ou por que ainda não).
+		var open: bool = why.is_empty()
+		col.add_child(UiTheme.small_label(Campaign.status(id) if open else why, 14,
+			UiTheme.INK if open else UiTheme.DANGER))
 	var cap: int = Troops.max_for(GameState.rank)
 	_band.add_child(UiTheme.small_label("%d de %d homens (%s). Soldo da lança: %s por dia, pago de manhã. Com menos de %d, a Companhia empresta gente até completar." % [
 		Troops.count(), cap, Ranks.label(GameState.rank), CharacterOptions.money_text(Troops.daily_wage()), Troops.LOAN_UP_TO], 16))
@@ -115,6 +124,13 @@ func refresh() -> void:
 			_status.text = Troops.recruit(kind)
 			refresh())
 		hire.add_child(r)
+	if Campaign.can_ride():
+		_ride.disabled = false
+		var how: String = "do seu cavalo" if not GameState.own_horse.is_empty() else "de um cavalo emprestado da Companhia"
+		_ride.text = ("Vou a cavalo (%s). Trocar para a pé" % how) if Campaign.rides() else "Vou a pé. Trocar para a cavalo"
+	else:
+		_ride.disabled = true
+		_ride.text = "A pé (a cavalo só a partir de Cabo de Lança, ou Veterano com muito mérito)"
 	_coins.text = "Bolsa: %s · %s" % [CharacterOptions.money_text(GameState.coins), CombatHud.clock_text()]
 	var first: Button = find_child("Lutar_campo_sorvale", true, false) as Button
 	UiTheme.focus_later(first if first != null and not first.disabled else find_child("Close", true, false) as Button)
