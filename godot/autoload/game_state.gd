@@ -53,6 +53,9 @@ var road: Dictionary = {}
 var orders: Array[Dictionary] = []
 var own_horse: Dictionary = {}
 var away_days: int = 0
+## M9: a sua lança (Troops) e o resultado das batalhas já lutadas (id → "venceu"/"perdeu").
+var troops: Array[Dictionary] = []
+var battles: Dictionary = {}
 ## Dias fora do Pátio sem ordem até contar como falta.
 const AWAY_GRACE: int = 2
 
@@ -87,6 +90,8 @@ func reset() -> void:
 	orders.clear()
 	own_horse.clear()
 	away_days = 0
+	troops.clear()
+	battles.clear()
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -232,9 +237,10 @@ func add_merit(amount: int) -> void:
 	merit = clampi(merit + amount, -50, 100)
 
 
-## Sobe uma patente (até onde esta versão permite). Retorna false se não subiu.
-func promote() -> bool:
-	if rank >= Ranks.MAX_RANK_NOW:
+## Sobe uma patente (até `limit`: o sargento só faz Soldado de Linha; a guerra,
+## até Sargento). Retorna false se não subiu.
+func promote(limit: int = Ranks.MAX_RANK_NOW) -> bool:
+	if rank >= limit:
 		return false
 	rank += 1
 	EventBus.rank_changed.emit(rank)
@@ -352,6 +358,9 @@ func _new_day() -> void:
 		set_flag(&"furtou_gunilde", true)
 		Factions.change(&"povo", -1)
 	_pay_soldo()
+	var wages: String = Troops.pay_wages()
+	if not wages.is_empty():
+		EventBus.world_notice.emit(wages)
 	_bed_tax()
 	Orders.on_new_day()
 	_check_absence()
@@ -438,6 +447,7 @@ func to_dict() -> Dictionary:
 		"minute": minute, "world_seed": world_seed, "market": market.duplicate(true), "soldo_owed": soldo_owed,
 		"region": String(region), "road": road.duplicate(true), "orders": orders.duplicate(true),
 		"own_horse": own_horse.duplicate(true), "away_days": away_days,
+		"troops": troops.duplicate(true), "battles": battles.duplicate(true),
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -503,6 +513,12 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 	orders = Orders.read_save(data.get("orders", []))
 	own_horse = HorseMarket.read_save(data.get("own_horse", {}))
 	away_days = maxi(_int(data.get("away_days"), 0), 0)
+	troops = Troops.read_save(data.get("troops", []))
+	var fought: Variant = data.get("battles", {})
+	if fought is Dictionary:
+		for k: Variant in fought:
+			if fought[k] is String:
+				battles[str(k)] = fought[k]
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

@@ -30,6 +30,11 @@ var move_speed: float = 2.0
 var attack_wait: Vector2 = Vector2(1.2, 2.6)
 ## Cor da braçadeira do grupo (briga).
 var band: Color = Color(0, 0, 0, 0)
+## M9: molde do corpo (soldados iguais copiam o corpo pronto; vazio = monta do zero).
+var model_key: String = ""
+## M9: elmo e peça do corpo vestidos (só visual; a armadura vale pelo Fighter).
+var head_gear: ItemData = null
+var body_gear: ItemData = null
 
 var fighter: Fighter
 var model: PlayerModel
@@ -78,6 +83,9 @@ func _ready() -> void:
 	model.name = "Model"
 	model.sheet = sheet if sheet != null else CharacterOptions.murilo()
 	model.armband = band
+	model.cache_key = model_key
+	model.head_gear = head_gear
+	model.body_gear = body_gear
 	add_child(model)
 	fighter = Fighter.new()
 	fighter.name = "Fighter"

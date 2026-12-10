@@ -32,7 +32,7 @@ const SPRINT_NATIVE: float = 8.25
 const CROUCH_NATIVE: float = 0.75
 
 const LOOPING: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle", "Driving"]
-const ONE_SHOT: Array[String] = ["Jump", "Hit_Chest", "Death01"]
+const ONE_SHOT: Array[String] = ["Jump", "Hit_Chest", "Death01", "Pistol_Aim_Neutral"]
 ## Ossos em que a guarda de combate (Sword_Idle) vale: os dois braços, a partir
 ## das clavículas. O tronco e a cabeça ficam da locomoção (a guarda curvava demais).
 const STANCE_ROOTS: Array[String] = ["clavicle_l", "clavicle_r"]
@@ -49,6 +49,9 @@ const BUILD_SLIM: Dictionary[StringName, float] = {&"magro": 1.0, &"medio": 0.6,
 
 ## Animações adaptadas a cada corpo (lidas uma vez só por corpo).
 static var _libraries: Dictionary[StringName, AnimationLibrary] = {}
+## M9: corpos já vestidos, guardados por `cache_key` (soldados do mesmo molde
+## copiam o corpo pronto em vez de costurar a roupa de novo).
+static var _body_cache: Dictionary[String, Node3D] = {}
 
 ## Emitido depois de remontar o corpo (esqueleto novo).
 signal rebuilt
@@ -62,6 +65,11 @@ var body_gear: ItemData = null
 var armband: Color = Color(0, 0, 0, 0)
 var skeleton: Skeleton3D
 var anim_tree: AnimationTree
+## M9: chave do molde (vazio = monta do zero, sem guardar).
+var cache_key: String = ""
+## M9: arco armado (0..1): braços na pose de mira.
+var _aim: float = 0.0
+var _aim_target: float = 0.0
 
 var _crouch_amount: float = 0.0
 var _crouch_target: float = 0.0
@@ -113,18 +121,39 @@ func set_gear(head: ItemData, body_piece: ItemData, band: Color = armband) -> vo
 
 func _build() -> void:
 	var sex: StringName = &"feminino" if sheet.is_female() else &"masculino"
-	var body_root: Node3D = BODY_SCENES[sex].instantiate()
-	body_root.name = "Body"
-	add_child(body_root)
-	skeleton = body_root.get_node(^"Armature/Skeleton3D")
-	_dress(skeleton.get_node(NodePath(BODY_MESH[sex])))
-	_set_proportions()
-	var s: float = CharacterOptions.height_m(sheet) / BASE_HEIGHT[sex]
-	body_root.scale = Vector3(s, s, s)
-	if sheet.build == &"atarracado":
-		body_root.scale *= Vector3(1.06, 1.0, 1.06)
+	var body_root: Node3D
+	if not cache_key.is_empty() and _body_cache.has(cache_key):
+		body_root = _body_cache[cache_key].duplicate() as Node3D
+		body_root.name = "Body"
+		add_child(body_root)
+		skeleton = body_root.get_node(^"Armature/Skeleton3D")
+	else:
+		body_root = BODY_SCENES[sex].instantiate()
+		body_root.name = "Body"
+		add_child(body_root)
+		skeleton = body_root.get_node(^"Armature/Skeleton3D")
+		_dress(skeleton.get_node(NodePath(BODY_MESH[sex])))
+		_set_proportions()
+		var s: float = CharacterOptions.height_m(sheet) / BASE_HEIGHT[sex]
+		body_root.scale = Vector3(s, s, s)
+		if sheet.build == &"atarracado":
+			body_root.scale *= Vector3(1.06, 1.0, 1.06)
+		if not cache_key.is_empty():
+			_body_cache[cache_key] = body_root.duplicate() as Node3D
 	_setup_animation(body_root, sex)
 	rebuilt.emit()
+
+
+## Esquece os corpos guardados (fim da batalha).
+static func clear_body_cache() -> void:
+	for n: Node3D in _body_cache.values():
+		if is_instance_valid(n):
+			n.free()
+	_body_cache.clear()
+
+
+static func cached_bodies() -> int:
+	return _body_cache.size()
 
 
 # ---------------------------------------------------------------- visual
@@ -604,6 +633,13 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 		stance_mix.set_filter_path(path, true)
 	tree_root.add_node(&"stance_mix", stance_mix)
 	tree_root.add_node(&"stance", _clip("Sword_Idle"))
+	# M9: arqueiro mirando (braços esticados para a frente, só nos braços).
+	var aim_mix: AnimationNodeBlend2 = AnimationNodeBlend2.new()
+	aim_mix.filter_enabled = true
+	for path: NodePath in _upper_body_paths(player):
+		aim_mix.set_filter_path(path, true)
+	tree_root.add_node(&"aim_mix", aim_mix)
+	tree_root.add_node(&"aim", _clip("Pistol_Aim_Neutral"))
 	var hit: AnimationNodeOneShot = AnimationNodeOneShot.new()
 	hit.fadein_time = 0.05
 	hit.fadeout_time = 0.15
@@ -621,7 +657,9 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	tree_root.connect_node(&"ride_mix", 1, &"ride")
 	tree_root.connect_node(&"stance_mix", 0, &"ride_mix")
 	tree_root.connect_node(&"stance_mix", 1, &"stance")
-	tree_root.connect_node(&"hit", 0, &"stance_mix")
+	tree_root.connect_node(&"aim_mix", 0, &"stance_mix")
+	tree_root.connect_node(&"aim_mix", 1, &"aim")
+	tree_root.connect_node(&"hit", 0, &"aim_mix")
 	tree_root.connect_node(&"hit", 1, &"hit_clip")
 	tree_root.connect_node(&"down_seek", 0, &"down")
 	tree_root.connect_node(&"down_mix", 0, &"hit")
@@ -678,6 +716,31 @@ func enable_combat(fighter: Fighter) -> CombatPoser:
 ## Quanto da guarda de combate vale no tronco (0..1).
 func set_stance(amount: float) -> void:
 	_stance = clampf(amount, 0.0, 1.0)
+
+
+## M9: arco armado (braços para a frente) ou não.
+func set_aim(on: bool) -> void:
+	_aim_target = 1.0 if on else 0.0
+
+
+## M9 (LOD): a animação passa a andar só quando chamam advance_animation().
+func set_manual_animation(on: bool) -> void:
+	if anim_tree != null:
+		anim_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if on \
+				else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+
+
+func advance_animation(dt: float) -> void:
+	if anim_tree != null:
+		anim_tree.advance(dt)
+
+
+## M9 (LOD): sombra de verdade (perto) ou nenhuma (longe; fica a sombra redonda).
+func set_real_shadow(on: bool) -> void:
+	var mode: GeometryInstance3D.ShadowCastingSetting = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on \
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for n: Node in find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).cast_shadow = mode
 
 
 ## Tranco de golpe recebido.
@@ -740,6 +803,8 @@ func animate(delta: float, speed: float, grounded: bool) -> void:
 	anim_tree.set(&"parameters/crouch_mix/blend_amount", _crouch_amount)
 	anim_tree.set(&"parameters/air_mix/blend_amount", _air_amount)
 	anim_tree.set(&"parameters/stance_mix/blend_amount", _stance)
+	_aim = move_toward(_aim, _aim_target, delta * 4.0) if delta > 0.0 else _aim_target
+	anim_tree.set(&"parameters/aim_mix/blend_amount", _aim)
 	_ride_amount = move_toward(_ride_amount, 1.0 if riding else 0.0, delta * 5.0) if delta > 0.0 else (1.0 if riding else 0.0)
 	anim_tree.set(&"parameters/ride_mix/blend_amount", _ride_amount)
 	if _ride_pose != null:

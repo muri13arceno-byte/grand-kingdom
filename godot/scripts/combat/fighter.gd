@@ -365,6 +365,27 @@ func receive_trample(attacker: Fighter, speed: float) -> void:
 	hit_taken.emit(attacker, CombatRules.Result.HIT, amount, CombatRules.DmgType.BLUNT)
 
 
+## M9: flecha. `from` é de onde veio (o arqueiro). O escudo segura se estiver
+## virado para lá e levantado (ou na parede de escudos: `wall`).
+func receive_missile(attacker: Fighter, damage: float, from: Vector3, wall: bool = false) -> CombatRules.Result:
+	if state == State.DOWN or body() == null:
+		return CombatRules.Result.MISS
+	var to_src: Vector3 = from - body().global_position
+	if has_shield() and WarRules.shield_stops_arrow(facing(), to_src, is_blocking() or wall):
+		_spend(4.0)
+		gear_worn.emit(&"escudo", damage * 0.15)
+		last_hit_amount = 0
+		hit_taken.emit(attacker, CombatRules.Result.BLOCKED, 0, CombatRules.DmgType.PIERCE)
+		return CombatRules.Result.BLOCKED
+	var part: StringName = WarRules.arrow_part(rng.randf())
+	var amount: int = CombatRules.damage(damage, CombatRules.DmgType.PIERCE, armor_for(part), 5)
+	_hurt_at(part, CombatRules.DmgType.PIERCE, amount, damage)
+	_take(amount, CombatRules.STAGGER_TIME * 0.5)
+	last_hit_amount = amount
+	hit_taken.emit(attacker, CombatRules.Result.HIT, amount, CombatRules.DmgType.PIERCE)
+	return CombatRules.Result.HIT
+
+
 # ---------------------------------------------------------------- tempo
 
 func _physics_process(delta: float) -> void:
