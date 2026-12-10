@@ -94,10 +94,12 @@ func apply_tier(t: int) -> void:
 	var ik_on: bool = t == 0
 	if poser != null:
 		poser.process_mode = Node.PROCESS_MODE_INHERIT if ik_on else Node.PROCESS_MODE_DISABLED
-		var weapon: Node3D = poser.find_child("Weapon", true, false) as Node3D
-		# Longe some; de volta ao meio reaparece (perto, o poser cuida dele).
-		if weapon != null and t != 0:
-			weapon.visible = t == 1 and not fighter.is_down()
+		# Longe some; de volta ao meio reaparece com a mesma regra do poser
+		# (arma à vista em guarda). Perto, o próprio poser cuida dela.
+		if t != 0:
+			var weapon: Node3D = poser.find_child("Weapon", true, false) as Node3D
+			if weapon != null:
+				weapon.visible = t == 1 and poser.stance_target > 0.5
 	if _bow != null:
 		_bow.visible = t != 2
 	if model.skeleton != null:

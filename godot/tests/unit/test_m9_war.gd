@@ -325,6 +325,19 @@ func test_field_battle_spawns_squads_with_lod() -> void:
 			check(not shadow, "longe sem sombra de verdade")
 			check(u.poser.process_mode == Node.PROCESS_MODE_DISABLED, "longe sem braço por IK")
 			break
+	# Arma: some longe, volta no meio (em guarda) e fica guardada fora de guarda.
+	var w: BattleSoldier = b.soldiers[0]
+	var blade: Node3D = w.poser.find_child("Weapon", true, false) as Node3D
+	w.poser.stance_target = 1.0
+	w.apply_tier(2)
+	check(not blade.visible, "longe sem arma")
+	w.apply_tier(1)
+	check(blade.visible, "a arma volta no meio")
+	w.poser.stance_target = 0.0
+	w.apply_tier(2)
+	w.apply_tier(1)
+	check(not blade.visible, "fora de guarda a arma fica guardada")
+	w.poser.stance_target = 1.0
 	# Contorno some mais cedo na batalha.
 	var cam: Camera3D = player.get_camera_rig().find_child("Camera3D", true, false)
 	var outline: ScreenOutline = cam.find_child("ScreenOutline", true, false) as ScreenOutline
