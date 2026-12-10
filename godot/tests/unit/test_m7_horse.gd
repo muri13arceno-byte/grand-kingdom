@@ -340,6 +340,18 @@ func test_rings_and_quintain_finish_the_lessons() -> void:
 	check(not tasks[0]["done"], "a quintana ainda falta")
 	QuestBook.on_ring(0)
 	check_eq(int(GameState.get_flag(&"sela_argolas", 0)), 3, "a mesma argola de novo não conta:")
+	# Desacelerando com a lança ainda abaixada: abaixo do galope a ponta não conta.
+	horse.speed = HorseRules.CHARGE_MIN_SPEED - 0.5
+	player.couching = true
+	player.couch = 1.0
+	player.call(&"_update_couch", 0.0)
+	player.call(&"_update_couch", 0.0)
+	check(player.couching, "entre o trote e o galope a lança ainda fica baixa")
+	check(not bool(player.get(&"_tip_valid")), "mas a ponta não conta contato")
+	horse.speed = HorseRules.CHARGE_MIN_SPEED + 1.0
+	player.call(&"_update_couch", 0.0)
+	player.call(&"_update_couch", 0.0)
+	check(bool(player.get(&"_tip_valid")), "a galope volta a contar")
 	# Três acertos em cheio na quintana.
 	for i: int in 3:
 		tilt.quintain.hit(0.02, 8.0)

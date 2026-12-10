@@ -547,7 +547,8 @@ func _update_couch(delta: float) -> void:
 	else:
 		couching = couching and has_lance()
 		couch = maxf(couch - delta / (HorseRules.COUCH_TIME * 0.6), 0.0)
-	if couch < 1.0:
+	# Contato só conta a galope; abaixo disso a ponta não acerta nada.
+	if couch < 1.0 or (mount != null and absf(mount.speed) < HorseRules.CHARGE_MIN_SPEED):
 		_tip_valid = false
 		return
 	var tip: Vector3 = lance_tip()

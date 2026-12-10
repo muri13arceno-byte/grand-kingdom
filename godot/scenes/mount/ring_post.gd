@@ -84,6 +84,14 @@ func take() -> void:
 	taken.emit()
 
 
+## Põe a argola de volta já (testes e reinício do campo).
+func respawn_now() -> void:
+	available = true
+	_timer = 0.0
+	if _ring != null:
+		_ring.visible = true
+
+
 func _physics_process(delta: float) -> void:
 	if available:
 		if _ring != null:
@@ -91,6 +99,4 @@ func _physics_process(delta: float) -> void:
 		return
 	_timer -= delta
 	if _timer <= 0.0:
-		available = true
-		if _ring != null:
-			_ring.visible = true
+		respawn_now()
