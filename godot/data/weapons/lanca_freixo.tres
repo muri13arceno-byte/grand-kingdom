@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="WeaponData" format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/weapon_data.gd" id="1_weapon"]
+
+[resource]
+script = ExtResource("1_weapon")
+id = &"lanca_freixo"
+display_name = "Lança de freixo"
+reach = 2.6
+weight = 3.5
+speed = 0.7
+swing_type = 2
+swing_damage = 14.0
+thrust_type = 1
+thrust_damage = 24.0
+blade_length = 3.1
+blade_color = Color(0.72, 0.6, 0.42, 1)
+grip_color = Color(0.35, 0.23, 0.14, 1)
+lance = true

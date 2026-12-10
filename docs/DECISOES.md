@@ -111,3 +111,17 @@ Ver tabela em `GDD.md`. Pontos que fogem da recomendação inicial:
   - Testemunhas: 15 m de vista com sol, cone de 120°, ouve colado (1,8 m). Agachar ×0,6; Furtividade até −40%; noite até ×0,35; neblina ×0,5.
   - Save: campos novos opcionais (`minute`, `world_seed`, `market`, `soldo_owed`), sem mudar a versão. Saves antigos ganham as facções novas.
   - Personagens novos: Gunilde (vivandeira) e Guarda Orrin, feitos com a ficha. Itens novos: pão, carne seca, cerveja, capa de lã. Tecla nova: T (esperar).
+
+## 2026-12-10 — M7 A cavalo
+- **Escolhas do usuário (1A, 2A, 3A, 4A, confirmadas em 2026-12-10):** cavalo com inércia e marchas (W/S, A/D rédeas, Shift espora, fôlego do cavalo); golpe a cavalo pela direção do mouse com dano pela velocidade e tranco no braço contra escudo; lança abaixada no botão direito, só a galope, mira, derruba e pode quebrar, com quintana e argolas para treinar; cavalariço Bertram empresta o Castanho depois de uma missão curta (cavalo próprio no M8).
+- **Decidido por Claude (pode mudar):**
+  - Regras em `HorseRules` (`godot/scripts/mount/horse_rules.gd`). Velocidades: passo 1,8, trote 4,2, galope 8, disparada 11 m/s; ré 1,1. Aceleração 3,2 e freio 6,5 m/s². Curva de 120°/s parado até 40°/s na disparada.
+  - Fôlego do cavalo 100: parado +12/s, passo +8, trote +2, galope −5, disparada −13. Abaixo de 18 não passa do trote. Montaria reduz o gasto em até 30% e dá até +8% de velocidade.
+  - Golpe montado: bônus até +90% pela velocidade de encontro (de frente conta toda, de lado 70%, se afastando nada) e +0,7 m de alcance. Bônus acima de 55% num escudo dá tranco de 1,6 s.
+  - Carga: lança só conta acima de 6 m/s. Dano base 34 (Força, Montaria e mira somam). Abaixar leva 0,55 s e gasta 4 de fôlego/s. Quebra: 12% + até 30% pela velocidade + até 15% pela mira, no máximo 60%. Quem segura no escudo perde fôlego e cambaleia; sem escudo leva furo no tronco e cai.
+  - Atropelar a partir de 3,6 m/s. Cair da sela: chance pela força do tranco, menos pela Montaria (3% a 90%); queda tira 5 de vida.
+  - Quintana: acerto em cheio até 14 cm do meio; giro de 2,2 a 9,5 rad/s pela distância e velocidade. Argolas: tolerância de 16 cm + 8 cm pela Montaria; voltam em 6 s.
+  - Montaria sobe com uso (andar a cavalo, acertos, cargas).
+  - Cavalo (`HorseModel`) feito todo por código, com animação de passo/trote/galope por tabela de fases; cavaleiro usa a animação "Driving" do pacote UAL já aprovado e um modificador de esqueleto (`RidePose`) que abre as pernas na sela.
+  - Lança de freixo: alcance 2,6, peso 3,5 kg, 60 de durabilidade, valor 40. Tecla nova: X (trocar espada/lança).
+  - Sem conversa, duelo, briga ou dormir em cima do cavalo.

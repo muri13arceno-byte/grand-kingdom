@@ -27,6 +27,8 @@ signal wounded(wound: Dictionary)
 signal scarred(wound: Dictionary)
 ## Desgaste do equipamento: encaixe (arma, escudo, cabeca, corpo) e quanto.
 signal gear_worn(slot: StringName, amount: float)
+## M7: golpe montado rápido demais bateu em escudo (o braço fica sem atacar um tempo).
+signal jolted
 
 @export var weapon: WeaponData
 @export var display_name: String = ""
@@ -75,6 +77,13 @@ var _since_spend: float = 99.0
 var _hold_at_release: float = 0.0
 var _since_hurt: float = 99.0
 var _bashing: bool = false
+
+## M7, a cavalo: velocidade do cavalo (zero = a pé), alcance extra do golpe
+## montado e o bônus de velocidade do último golpe (0 = nenhum).
+var mount_velocity: Vector3 = Vector3.ZERO
+var reach_bonus: float = 0.0
+var last_mount_bonus: float = 0.0
+var _mount_mult: float = 1.0
 
 const HEALTH_REGEN: float = 1.5
 const HEALTH_REGEN_DELAY: float = 6.0
@@ -127,7 +136,7 @@ func armor_for(part: StringName) -> Dictionary:
 
 ## Multiplicador do dano dos golpes deste lutador (arma quebrada, braço quebrado).
 func damage_mult() -> float:
-	return (0.5 if weapon_condition <= 0.0 else 1.0) * (wounds.arm_mult() if wounds != null else 1.0)
+	return (0.5 if weapon_condition <= 0.0 else 1.0) * (wounds.arm_mult() if wounds != null else 1.0) * _mount_mult
 
 
 ## Encaixe de armadura que protege a parte (vazio = nenhum).
@@ -318,6 +327,44 @@ func receive_kick(attacker: Fighter, bash: bool = false) -> bool:
 	return broke
 
 
+## M7: ponta de lança de quem vem a cavalo. damage já com velocidade e pontaria;
+## charge = veio a galope (derruba). Escudo levantado segura a ponta, mas quem
+## segura voa longe e fica sem fôlego.
+func receive_charge(attacker: Fighter, damage: float, charge: bool) -> CombatRules.Result:
+	if state == State.DOWN:
+		return CombatRules.Result.MISS
+	var push: Vector3 = _push_from(attacker)
+	var result: CombatRules.Result = CombatRules.Result.HIT
+	var amount: int = 0
+	if state == State.BLOCK and has_shield():
+		result = CombatRules.Result.BLOCKED
+		stamina = maxf(stamina - (35.0 if charge else 15.0), 0.0)
+		_since_spend = 0.0
+		stamina_changed.emit(stamina, max_stamina)
+		gear_worn.emit(&"escudo", damage * 0.3)
+		knockback += push * (4.5 if charge else 2.0)
+		_take(0.0, CombatRules.STAGGER_TIME * (2.2 if charge else 1.0))
+	else:
+		amount = CombatRules.damage(damage, CombatRules.DmgType.PIERCE, armor_for(&"tronco"), attacker.forca)
+		knockback += push * (5.5 if charge else 2.2)
+		_hurt_at(&"tronco", CombatRules.DmgType.PIERCE, amount, damage)
+		_take(amount, CombatRules.STAGGER_TIME * (2.6 if charge else 1.0))
+	last_hit_amount = amount
+	hit_taken.emit(attacker, result, amount, CombatRules.DmgType.PIERCE)
+	return result
+
+
+## M7: atropelado por um cavalo a trote ou mais rápido.
+func receive_trample(attacker: Fighter, speed: float) -> void:
+	if state == State.DOWN:
+		return
+	knockback += _push_from(attacker) * clampf(speed * 0.7, 2.0, 7.0)
+	var amount: int = int(round(2.0 + speed * 0.6))
+	last_hit_amount = amount
+	_take(amount, CombatRules.STAGGER_TIME * 1.8)
+	hit_taken.emit(attacker, CombatRules.Result.HIT, amount, CombatRules.DmgType.BLUNT)
+
+
 # ---------------------------------------------------------------- tempo
 
 func _physics_process(delta: float) -> void:
@@ -398,11 +445,20 @@ func _update_max_stamina() -> void:
 
 
 func _strike() -> void:
-	var target: Fighter = find_target(weapon.reach)
+	var target: Fighter = find_target(weapon.reach + reach_bonus)
 	if target == null:
 		attack_resolved.emit(null, CombatRules.Result.MISS, 0)
 		return
+	# A cavalo: o golpe leva a velocidade do cavalo junto (escolha 2A do M7).
+	last_mount_bonus = 0.0
+	if mount_velocity.length_squared() > 0.0001 and body() != null and target.body() != null:
+		var to: Vector3 = target.body().global_position - body().global_position
+		last_mount_bonus = HorseRules.mounted_bonus(HorseRules.closing_speed(mount_velocity, to))
+	_mount_mult = 1.0 + last_mount_bonus
 	var result: CombatRules.Result = target.receive_attack(self, attack_dir, _hold_at_release)
+	_mount_mult = 1.0
+	if result == CombatRules.Result.BLOCKED and target.has_shield() and last_mount_bonus > HorseRules.JOLT_BONUS:
+		jolted.emit()
 	var amount: int = target.last_hit_amount
 	if result != CombatRules.Result.MISS:
 		gear_worn.emit(&"arma", 1.0)

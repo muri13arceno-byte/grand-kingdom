@@ -22,6 +22,12 @@ const QUESTS: Dictionary[String, Dictionary] = {
 		"stages": {"relatar": "Volte ao Sargento Gamell e conte o que aprendeu."},
 		"done": "O sargento ouviu. Não disse se gostou.",
 	},
+	"licoes_de_sela": {
+		"title": "Lições de sela", "kind": "secundaria",
+		"desc": "O Bertram, cavalariço da companhia, emprestou o Castanho e uma lança de freixo. Quer ver três acertos em cheio na quintana e as três argolas na ponta da lança, no campo da liça, atrás da estrebaria.",
+		"stages": {"relatar": "Volte ao Bertram, na estrebaria, e conte como foi."},
+		"done": "O Bertram viu tudo da cerca. O Castanho continua da companhia, mas agora é você quem monta nele.",
+	},
 	"taxa_de_cama": {
 		"title": "Taxa de cama", "kind": "secundaria",
 		"desc": "O Cabo Tibald cobra dois cobres por semana de quem quer dormir no barracão. Quem não paga dorme na lama. Ou apanha dos irmãos Pell.",
@@ -41,6 +47,26 @@ const LESSONS: Array[Dictionary] = [
 	{"flag": &"duelo_aguentou", "text": "Duelar com o Mestre Dagan sem fugir"},
 	{"flag": &"briga_aguentou", "text": "Entrar na briga das levas sem fugir"},
 ]
+
+
+## M7: o que o Bertram quer ver no campo da liça (contadores no GameState).
+const SADDLE_GOALS: Array[Dictionary] = [
+	{"flag": &"sela_quintana", "need": 3, "text": "Acertar a quintana em cheio"},
+	{"flag": &"sela_argolas", "need": 3, "text": "Levar argolas na ponta da lança"},
+]
+
+
+## Tarefas de uma missão para o diário: [{"text", "done"}] (vazio = sem tarefas).
+static func tasks(id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if id == "primeiras_licoes":
+		for lesson: Dictionary in LESSONS:
+			out.append({"text": lesson["text"], "done": GameState.get_flag(lesson["flag"], false) == true})
+	elif id == "licoes_de_sela":
+		for goal: Dictionary in SADDLE_GOALS:
+			var n: int = mini(int(GameState.get_flag(goal["flag"], 0)), int(goal["need"]))
+			out.append({"text": "%s (%d de %d)" % [goal["text"], n, goal["need"]], "done": n >= int(goal["need"])})
+	return out
 
 
 static func has(id: String) -> bool:
@@ -103,3 +129,34 @@ static func lessons_done() -> bool:
 static func update_lessons() -> void:
 	if GameState.quest_state("primeiras_licoes") == "ativa" and lessons_done():
 		GameState.set_quest_stage("primeiras_licoes", "relatar")
+
+
+# ---------------------------------------------------------------- campo da liça (M7)
+
+## Um acerto na quintana (em cheio ou torto) ou uma argola na lança.
+static func on_quintain(clean: bool) -> void:
+	if clean:
+		_count(&"sela_quintana")
+
+
+static func on_ring() -> void:
+	_count(&"sela_argolas")
+
+
+static func _count(flag: StringName) -> void:
+	GameState.set_flag(flag, int(GameState.get_flag(flag, 0)) + 1)
+	update_saddle()
+
+
+static func saddle_done() -> bool:
+	for goal: Dictionary in SADDLE_GOALS:
+		if int(GameState.get_flag(goal["flag"], 0)) < int(goal["need"]):
+			return false
+	return true
+
+
+## Tudo feito: hora de voltar ao Bertram.
+static func update_saddle() -> void:
+	var q: Dictionary = GameState.find_quest("licoes_de_sela")
+	if not q.is_empty() and q["state"] == "ativa" and String(q.get("stage", "")) == "" and saddle_done():
+		GameState.set_quest_stage("licoes_de_sela", "relatar")

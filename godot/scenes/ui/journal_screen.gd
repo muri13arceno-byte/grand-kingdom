@@ -122,11 +122,10 @@ func _quest_block(q: Dictionary) -> void:
 		_quests.add_child(UiTheme.small_label(kind, 14, UiTheme.ACCENT))
 	if state == "ativa":
 		_quests.add_child(UiTheme.small_label(String(q.get("desc", "")), 16))
-		if String(q["id"]) == "primeiras_licoes":
-			for lesson: Dictionary in QuestBook.LESSONS:
-				var done: bool = GameState.get_flag(lesson["flag"], false) == true
-				_quests.add_child(UiTheme.small_label("  %s %s" % ["☑" if done else "☐", lesson["text"]], 16,
-					UiTheme.INK_SOFT if done else UiTheme.INK))
+		for task: Dictionary in QuestBook.tasks(String(q["id"])):
+			var done: bool = task["done"]
+			_quests.add_child(UiTheme.small_label("  %s %s" % ["☑" if done else "☐", task["text"]], 16,
+				UiTheme.INK_SOFT if done else UiTheme.INK))
 	var log: Array = q.get("log", [])
 	# Só o que aconteceu depois do começo (o começo já é a descrição).
 	for i: int in range(1, log.size()):

@@ -29,6 +29,9 @@ var _flash: Label
 var _status: Label
 ## Relógio (M6): dia, estação, hora e clima, no canto de cima.
 var _clock: Label
+var _gait: Label
+var _horse_bar: ProgressBar
+var _horse_row: Control
 var _sub_timer: float = 0.0
 var _flash_timer: float = 0.0
 
@@ -49,6 +52,13 @@ func _ready() -> void:
 	_status = _label(17)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_bars.add_child(_status)
+	# M7: montado, marcha e fôlego do cavalo por cima das barras.
+	_gait = _label(19)
+	_gait.name = "Gait"
+	_gait.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_bars.add_child(_gait)
+	_horse_bar = _bar(_bars, "Cavalo", Color("#B07A4A"))
+	_horse_row = _horse_bar.get_parent() as Control
 	_health = _bar(_bars, "Vida", Color("#C8443A"))
 	_stamina = _bar(_bars, "Stamina", Color("#E8C35A"))
 
@@ -212,7 +222,17 @@ func _process(delta: float) -> void:
 		status.append("Braço quebrado")
 	_status.text = "  ·  ".join(status)
 	_status.add_theme_color_override(&"font_color", Color("#FF8A7E") if f.wounds.bleed_rate() > 0.0 else Color(1, 0.98, 0.92))
-	_bars.visible = player.in_stance() or f.health < f.max_health or f.stamina < f.max_stamina - 0.5 or not status.is_empty()
+	var h: Horse = player.mount
+	_gait.visible = h != null
+	_horse_row.visible = h != null
+	if h != null:
+		var pips: String = ""
+		for g: int in range(HorseRules.Gait.WALK, HorseRules.Gait.GALLOP + 1):
+			pips += "▮" if g <= h.gait and h.speed > 0.05 else "▯"
+		_gait.text = "%s · %s  %s" % [h.horse_name, h.gait_label(), pips]
+		_horse_bar.max_value = HorseRules.STAMINA_MAX
+		_horse_bar.value = h.stamina
+	_bars.visible = h != null or player.in_stance() or f.health < f.max_health or f.stamina < f.max_stamina - 0.5 or not status.is_empty()
 	if enemy != null:
 		_enemy_health.max_value = enemy.max_health
 		_enemy_health.value = enemy.health
@@ -226,7 +246,10 @@ static func clock_text() -> String:
 
 
 func _draw() -> void:
-	if player == null or not player.in_stance():
+	if player == null:
+		return
+	_draw_lance()
+	if not player.in_stance():
 		return
 	var c: Vector2 = size * 0.5
 	var f: Fighter = player.fighter
@@ -253,6 +276,24 @@ func _draw() -> void:
 		if d == threat:
 			_arrow(c, d, COL_THREAT, 1.55)
 	draw_circle(c, 2.5, COL_AIM)
+
+
+## M7: onde a ponta da lança vai passar (para mirar na quintana e nas argolas).
+func _draw_lance() -> void:
+	if not player.is_mounted() or player.couch <= 0.0:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var tip: Vector3 = player.lance_tip()
+	if cam.is_position_behind(tip):
+		return
+	var p: Vector2 = cam.unproject_position(tip)
+	var armed: bool = player.couch >= 1.0
+	var col: Color = COL_AIM if armed else Color(1, 1, 1, 0.5)
+	draw_arc(p, 11.0, 0.0, TAU, 24, Color(0.16, 0.11, 0.09, 0.9), 5.0)
+	draw_arc(p, 11.0, 0.0, TAU, 24, col, 2.5)
+	draw_circle(p, 2.5, col)
 
 
 func _arrow(c: Vector2, d: int, col: Color, dist_k: float) -> void:

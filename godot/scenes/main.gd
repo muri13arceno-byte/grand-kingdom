@@ -21,6 +21,8 @@ var _day_night: DayNight
 var _life: CampLife
 var _shop: ShopScreen
 var _wait: WaitScreen
+## M7: estrebaria, o Castanho e o campo da liça.
+var _tilt: TiltYard
 ## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
 const FAINT_TIME: float = 3.5
 
@@ -44,7 +46,10 @@ func _ready() -> void:
 	_day_night = DayNight.new()
 	_day_night.name = "DayNight"
 	add_child(_day_night)
-	for child: Node in [_player, $VillageStage, _yard, _camp, _life, _day_night]:
+	_tilt = TiltYard.new()
+	_tilt.name = "TiltYard"
+	add_child(_tilt)
+	for child: Node in [_player, $VillageStage, _yard, _camp, _life, _day_night, _tilt]:
 		child.process_mode = Node.PROCESS_MODE_PAUSABLE
 	if GameState.sheet == null:
 		GameState.start_new_game(CharacterOptions.murilo())
@@ -232,6 +237,9 @@ func wake_up() -> void:
 func _build_world() -> void:
 	_day_night.setup($VillageStage)
 	_life.setup(_player, _camp)
+	_tilt.setup(_player, _camp)
+	_tilt.line.connect(_hud.show_line)
+	_tilt.horse.notice.connect(func(t: String) -> void: _hud.show_line("", t, 3.0))
 	_life.sleep_requested.connect(sleep)
 	_life.theft_done.connect(func(caught: bool, text: String) -> void:
 		_hud.show_line("Guarda Orrin" if caught else "", text, 6.0 if caught else 3.5))
@@ -296,6 +304,8 @@ func rest_block_reason() -> String:
 		return "Você está no chão."
 	if _player.fighter.wounds.bleed_rate() > 0.0:
 		return "Você está sangrando. Enfaixe antes (B)."
+	if _player.is_mounted():
+		return "Desça do cavalo antes (E, parado)."
 	return ""
 
 

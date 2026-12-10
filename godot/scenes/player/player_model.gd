@@ -31,7 +31,7 @@ const JOG_NATIVE: float = 5.36
 const SPRINT_NATIVE: float = 8.25
 const CROUCH_NATIVE: float = 0.75
 
-const LOOPING: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle"]
+const LOOPING: Array[String] = ["Idle", "Walk", "Jog_Fwd", "Sprint", "Crouch_Idle", "Crouch_Fwd", "Sword_Idle", "Driving"]
 const ONE_SHOT: Array[String] = ["Jump", "Hit_Chest", "Death01"]
 ## Ossos em que a guarda de combate (Sword_Idle) vale: os dois braços, a partir
 ## das clavículas. O tronco e a cabeça ficam da locomoção (a guarda curvava demais).
@@ -70,6 +70,11 @@ var _was_grounded: bool = true
 var _stance: float = 0.0
 var _down_amount: float = 0.0
 var _down_target: float = 0.0
+## M7: montado (pose sentada com as pernas abertas na sela e as mãos nas rédeas).
+var riding: bool = false
+var _ride_amount: float = 0.0
+var _ride_pose: RidePose
+var _stand_pelvis_y: float = -1.0
 
 
 func _ready() -> void:
@@ -589,6 +594,9 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	tree_root.add_node(&"air_seek", AnimationNodeTimeSeek.new())
 	tree_root.add_node(&"air_mix", AnimationNodeBlend2.new())
 	tree_root.add_node(&"speed", AnimationNodeTimeScale.new())
+	# M7: sentado na sela, segurando as rédeas (Driving tem as mãos para frente).
+	tree_root.add_node(&"ride", _clip("Driving"))
+	tree_root.add_node(&"ride_mix", AnimationNodeBlend2.new())
 	# Combate: guarda (Sword_Idle) só no tronco, reação a golpe e queda.
 	var stance_mix: AnimationNodeBlend2 = AnimationNodeBlend2.new()
 	stance_mix.filter_enabled = true
@@ -609,7 +617,9 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	tree_root.connect_node(&"air_mix", 0, &"crouch_mix")
 	tree_root.connect_node(&"air_seek", 0, &"air")
 	tree_root.connect_node(&"air_mix", 1, &"air_seek")
-	tree_root.connect_node(&"stance_mix", 0, &"air_mix")
+	tree_root.connect_node(&"ride_mix", 0, &"air_mix")
+	tree_root.connect_node(&"ride_mix", 1, &"ride")
+	tree_root.connect_node(&"stance_mix", 0, &"ride_mix")
 	tree_root.connect_node(&"stance_mix", 1, &"stance")
 	tree_root.connect_node(&"hit", 0, &"stance_mix")
 	tree_root.connect_node(&"hit", 1, &"hit_clip")
@@ -625,6 +635,11 @@ func _setup_animation(body_root: Node3D, key: StringName) -> void:
 	anim_tree.tree_root = tree_root
 	anim_tree.anim_player = anim_tree.get_path_to(player)
 	anim_tree.active = true
+	_ride_pose = RidePose.new()
+	_ride_pose.name = "RidePose"
+	_ride_pose.model = self
+	skeleton.add_child(_ride_pose)
+	_stand_pelvis_y = -1.0
 	animate(0.0, 0.0, true)
 
 
@@ -681,6 +696,31 @@ func set_down(value: bool) -> void:
 		_down_amount = 0.0
 
 
+## M7: monta ou desce do cavalo.
+func set_riding(value: bool) -> void:
+	riding = value
+	if not value:
+		position = Vector3.ZERO
+
+
+## Quadril no espaço do modelo (pose de agora).
+func pelvis_local() -> Vector3:
+	if skeleton == null:
+		return Vector3(0, 0.95, 0)
+	var id: int = skeleton.find_bone("pelvis")
+	return to_local(skeleton.global_transform * skeleton.get_bone_global_pose(id).origin)
+
+
+## Quanto o quadril está abaixo do quadril em pé (sentado: negativo).
+func pelvis_drop() -> float:
+	if skeleton == null:
+		return 0.0
+	if _stand_pelvis_y < 0.0:
+		var id: int = skeleton.find_bone("pelvis")
+		_stand_pelvis_y = to_local(skeleton.global_transform * skeleton.get_bone_global_rest(id).origin).y
+	return pelvis_local().y - _stand_pelvis_y
+
+
 func set_crouch(value: bool) -> void:
 	_crouch_target = 1.0 if value else 0.0
 
@@ -700,6 +740,10 @@ func animate(delta: float, speed: float, grounded: bool) -> void:
 	anim_tree.set(&"parameters/crouch_mix/blend_amount", _crouch_amount)
 	anim_tree.set(&"parameters/air_mix/blend_amount", _air_amount)
 	anim_tree.set(&"parameters/stance_mix/blend_amount", _stance)
+	_ride_amount = move_toward(_ride_amount, 1.0 if riding else 0.0, delta * 5.0) if delta > 0.0 else (1.0 if riding else 0.0)
+	anim_tree.set(&"parameters/ride_mix/blend_amount", _ride_amount)
+	if _ride_pose != null:
+		_ride_pose.amount = _ride_amount
 	_down_amount = move_toward(_down_amount, _down_target, delta * 6.0)
 	anim_tree.set(&"parameters/down_mix/blend_amount", _down_amount)
 	# Agachado anda mais rápido que a animação: acelera para o pé não escorregar.
