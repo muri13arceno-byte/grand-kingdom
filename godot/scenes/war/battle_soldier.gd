@@ -59,6 +59,7 @@ var _target_timer: float = 0.0
 var _shot_timer: float = 2.0
 var _blob: MeshInstance3D
 var _bow: Node3D
+var _weapon: Node3D = null
 var _tier_applied: int = -1
 
 
@@ -96,18 +97,26 @@ func apply_tier(t: int) -> void:
 	var ik_on: bool = t == 0
 	if poser != null:
 		poser.process_mode = Node.PROCESS_MODE_INHERIT if ik_on else Node.PROCESS_MODE_DISABLED
-		# Longe some; de volta ao meio reaparece com a mesma regra do poser
-		# (arma à vista em guarda). Perto, o próprio poser cuida dela.
-		if t != 0:
-			var weapon: Node3D = poser.find_child("Weapon", true, false) as Node3D
-			if weapon != null:
-				weapon.visible = t == 1 and poser.stance_target > 0.5
+	_sync_weapon()
 	if _bow != null:
 		_bow.visible = t != 2
 	if model.skeleton != null:
 		for m: Node in model.skeleton.get_children():
 			if m is SkeletonModifier3D and not m is RidePose:
 				(m as SkeletonModifier3D).active = ik_on
+
+
+## Arma à vista no meio e longe: longe some; no meio segue a regra do poser
+## (em guarda e de pé). Perto, o próprio poser cuida dela. Chamado ao trocar de
+## nível e a cada quadro de animação, para seguir guarda e queda sem trocar de nível.
+func _sync_weapon() -> void:
+	if tier == 0 or poser == null:
+		return
+	if _weapon == null:
+		_weapon = poser.find_child("Weapon", true, false) as Node3D
+		if _weapon == null:
+			return
+	_weapon.visible = tier == 1 and poser.stance_target > 0.5 and not fighter.is_down()
 
 
 func _make_blob() -> void:
@@ -200,6 +209,8 @@ func step(delta: float, frame: int) -> void:
 		_push = push
 	var move: Vector3 = _vel + Vector3(fighter.knockback.x, 0.0, fighter.knockback.z) + push
 	var anim_now: bool = (frame + lod_frame) % WarRules.anim_every(tier) == 0
+	if anim_now:
+		_sync_weapon()
 	if climb < 0.0:
 		# Longe, o nó só é movido junto com a animação (mexer no nó move os
 		# ~30 filhos dele; a posição de verdade anda todo quadro em _pos).

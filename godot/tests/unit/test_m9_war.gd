@@ -345,6 +345,14 @@ func test_field_battle_spawns_squads_with_lod() -> void:
 	w.apply_tier(2)
 	w.apply_tier(1)
 	check(not blade.visible, "fora de guarda a arma fica guardada")
+	# Sem trocar de nível: o passo do soldado acompanha a guarda.
+	var f: int = (WarRules.anim_every(1) - w.lod_frame % WarRules.anim_every(1)) % WarRules.anim_every(1)
+	w.poser.stance_target = 1.0
+	w.step(0.016, f)
+	check(blade.visible, "voltou à guarda no meio: arma à vista")
+	w.poser.stance_target = 0.0
+	w.step(0.016, f)
+	check(not blade.visible, "saiu da guarda no meio: arma guardada")
 	w.poser.stance_target = 1.0
 	# Contorno some mais cedo na batalha.
 	var cam: Camera3D = player.get_camera_rig().find_child("Camera3D", true, false)
