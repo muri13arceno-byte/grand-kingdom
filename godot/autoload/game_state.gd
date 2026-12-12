@@ -66,6 +66,7 @@ const AWAY_GRACE: int = 2
 
 
 func reset() -> void:
+	Campaign.active = ""  # nenhuma batalha segue de uma partida para outra
 	year = START_YEAR
 	day = 1
 	coins = 0
@@ -481,6 +482,7 @@ func to_dict() -> Dictionary:
 
 ## Lê o estado de um save (já migrado). Tipos errados viram o padrão.
 func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
+	Campaign.active = ""
 	reset()
 	sheet = new_sheet
 	year = _int(data.get("year"), START_YEAR)

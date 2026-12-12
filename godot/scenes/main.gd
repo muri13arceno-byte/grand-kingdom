@@ -192,7 +192,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible and not _shop.visible \
 			and not _wait.visible and not _inventory.visible and not _journal.visible and not _any_m8_screen() \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			and not _help.visible and not _options.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
@@ -629,6 +629,7 @@ func _back_to_title(save: bool = true) -> void:
 	if save:
 		autosave()
 	GameState.set_paused(false)
+	Campaign.active = ""  # sair no meio da batalha não deixa a neblina dela para trás
 	get_tree().change_scene_to_file(TITLE_SCENE)
 
 
@@ -850,6 +851,21 @@ func _on_battle_finished(rep: Dictionary) -> void:
 
 # ---------------------------------------------------------------- M10: destinos, ajuda e opções
 
+## A guerra também pode acabar sem você (o cerco vence enquanto você viaja ou
+## espera). Quando nada estiver aberto, a página do fim da guerra aparece uma vez.
+func _process(_delta: float) -> void:
+	if _destiny == null or not bool(GameState.war.get("rocabrava", false)) \
+			or GameState.has_flag(&"fim_guerra_visto") or _war_end_pending:
+		return
+	if GameState.paused or _destiny.visible or _help.visible or _options.visible or _pause.visible \
+			or _dialogue.visible or _inventory.visible or _journal.visible or _shop.visible or _wait.visible \
+			or _war.visible or _any_m8_screen() or _battle_hud.is_report_open() or _combat_busy() \
+			or _journey.is_busy():
+		return
+	GameState.set_flag(&"fim_guerra_visto", true)
+	open_destiny(&"fim_guerra")
+
+
 func _build_destiny() -> void:
 	_destiny = DestinyScreen.new()
 	$UI.add_child(_destiny)
@@ -898,7 +914,8 @@ func open_destiny(mode: StringName, id: StringName = &"") -> void:
 
 ## Ajuda (H): todos os comandos, por assunto. Pausa o jogo.
 func set_help_open(open: bool) -> void:
-	if open and (_destiny.visible or _dialogue.visible):
+	if open and (_destiny.visible or _dialogue.visible or _inventory.visible or _journal.visible
+			or _shop.visible or _wait.visible or _war.visible or _battle_hud.is_report_open() or _any_m8_screen()):
 		return
 	_help.visible = open
 	if open:

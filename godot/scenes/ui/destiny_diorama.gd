@@ -51,7 +51,7 @@ func build(id: StringName, sheet: CharacterSheet) -> void:
 
 func _process(delta: float) -> void:
 	for m: PlayerModel in _models:
-		if is_instance_valid(m) and not m.riding:
+		if is_instance_valid(m):
 			m.animate(delta, 0.0, true)
 	for h: HorseModel in _horses:
 		if is_instance_valid(h):
@@ -318,6 +318,10 @@ func _scene_knight(sheet: CharacterSheet) -> void:
 
 func _seat_later(m: PlayerModel, h: HorseModel) -> void:
 	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(m) or not is_instance_valid(h):
+		return
+	m.animate(0.0, 0.0, true)  # delta 0: a pose montada entra inteira antes de medir
 	await get_tree().process_frame
 	if not is_instance_valid(m) or not is_instance_valid(h):
 		return

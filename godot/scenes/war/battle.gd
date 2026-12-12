@@ -1219,15 +1219,17 @@ func side_out(side: int) -> bool:
 func _check_end() -> void:
 	if state != State.FIGHT:
 		return
-	if mode == &"cerco" and siege_phase == WarRules.SiegePhase.PRACA and capture >= 1.0:
-		_finish("venceu")
-		return
+	var taken: bool = mode == &"cerco" and siege_phase == WarRules.SiegePhase.PRACA and capture >= 1.0
 	if player != null and player.fighter.is_down() and not player_fell:
 		player_fell = true
 		# M10: às vezes quem cai não levanta mais (mais feridas graves, mais chance).
 		player_died = allow_death and Destiny.roll_death(player.fighter.wounds, battle_id, _rng)
 		line.emit("", "Você caiu... e o mundo ficou quieto." if player_died else "Você caiu. A batalha segue sem você...", 3.0)
-		_finish(_auto_result())
+		# Se a praça caiu no mesmo instante, a vitória continua sendo dos seus.
+		_finish("venceu" if taken else _auto_result())
+		return
+	if taken:
+		_finish("venceu")
 		return
 	var you_out: bool = side_out(0)
 	var they_out: bool = side_out(1)

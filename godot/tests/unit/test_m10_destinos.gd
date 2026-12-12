@@ -447,3 +447,54 @@ func test_regions_have_their_own_light_and_fog() -> void:
 	check(dn.env.fog_density > clear and dn.env.fog_density < float(dens[&"marco_velho"]), "não pula de uma vez")
 	var half: Dictionary = RegionMood.blend(RegionMood.get_mood(&"aldermarch"), RegionMood.get_mood(&"marco_velho"), 0.5)
 	check(is_equal_approx(float(half["fog"]), float(RegionMood.MOODS[&"marco_velho"]["fog"]) * 0.5), "mistura pela metade")
+
+
+# ---------------------------------------------------------------- revisão do PR
+
+func test_war_won_without_you_still_shows_the_end() -> void:
+	var main: Node = _main()
+	await _frames(2)
+	Campaign.ensure()
+	GameState.war["rocabrava"] = true  # o cerco venceu enquanto você viajava
+	await _frames(3)
+	var page: DestinyScreen = main.get(&"_destiny")
+	check(page.visible and page.mode == &"fim_guerra", "a página do fim aparece sozinha")
+	check(GameState.has_flag(&"fim_guerra_visto"), "uma vez só")
+
+
+func test_fall_when_the_plaza_falls_is_counted() -> void:
+	var main: Node = _main()
+	await _frames(2)
+	var b: Battle = main.get_node(^"Battle")
+	var player: Player = main.get_node("Player")
+	_open_war()
+	main.call(&"start_battle", "cerco_rocabrava", true)
+	check(b.is_busy(), "cerco começou")
+	b.allow_death = true  # a rolagem é que soma a queda
+	b.siege_phase = WarRules.SiegePhase.PRACA
+	b.capture = 1.0
+	player.fighter.health = 0.0
+	player.fighter._set_state(Fighter.State.DOWN)
+	b._check_end()
+	check(b.player_fell, "a queda conta mesmo com a praça tomada")
+	check_eq(int(GameState.get_flag(&"quedas_guerra", 0)), 1, "queda somada")
+	check_eq(String(b.report().get("result")), "venceu", "a vitória continua")
+	b.cleanup()
+
+
+func test_help_fits_with_very_large_text_and_not_over_inventory() -> void:
+	var main: Node = _main()
+	await _frames(2)
+	tree.root.content_scale_factor = GameSettings.TEXT_SCALES[2]
+	main.call(&"set_help_open", true)
+	await _frames(3)
+	var help: HelpScreen = main.get(&"_help")
+	var r: Rect2 = help.get_global_rect()
+	var view: Rect2 = help.get_viewport_rect()
+	check(view.encloses(r), "a ajuda cabe na tela com texto muito grande")
+	main.call(&"set_help_open", false)
+	main.call(&"set_inventory_open", true)
+	main.call(&"set_help_open", true)
+	check(not help.visible, "a ajuda não abre por cima do inventário")
+	main.call(&"set_inventory_open", false)
+

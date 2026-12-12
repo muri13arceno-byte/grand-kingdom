@@ -207,11 +207,11 @@ func fighter_hit(target: Fighter, result: CombatRules.Result, type: CombatRules.
 	var at: Vector3 = b.global_position + Vector3(0, 1.3, 0)
 	match result:
 		CombatRules.Result.BLOCKED:
-			play_at("escudo_bloqueio" if target.has_shield() else "espada_choque", at)
+			play_at("escudo_bloqueio" if target.last_block_shield else "espada_choque", at)
 		CombatRules.Result.PARRIED:
 			play_at("espada_choque", at, 2.0)
 		CombatRules.Result.GUARD_BROKEN:
-			play_at("escudo_bloqueio" if target.has_shield() else "espada_choque", at)
+			play_at("escudo_bloqueio" if target.last_block_shield else "espada_choque", at)
 			play_at("golpe_corpo", at, -3.0)
 		CombatRules.Result.HIT:
 			play_at("golpe_corpo", at, 0.0 if type != CombatRules.DmgType.BLUNT else 2.0)

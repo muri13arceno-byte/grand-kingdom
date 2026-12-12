@@ -75,6 +75,7 @@ func _ready() -> void:
 		row.add_child(c)
 		_cols.append(c)
 	refresh(false, false)
+	UiTheme.keep_in_view(self)
 
 
 ## Monta as seções; a que vale agora vem primeiro.

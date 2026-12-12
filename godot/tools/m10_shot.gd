@@ -33,6 +33,8 @@ func _run() -> void:
 	_out = args[0] if args.size() > 0 else "user://"
 	_only = args.slice(1)
 	GameSettings.use_path("user://settings_prints.cfg")
+	# Saves dos prints numa pasta à parte (o autosave não pisa no save de verdade).
+	root.get_node(^"SaveSystem").set(&"base_dir", "user://saves_print")
 	var gs: Node = root.get_node(^"GameState")
 	gs.call(&"start_new_game", CharacterOptions.murilo())
 	gs.set(&"world_seed", 1187)
@@ -133,7 +135,12 @@ func _run() -> void:
 			printerr("Destino errado para %s: %s" % [id, picked])
 		var mode: StringName = &"morte" if not s[4] else (&"fim_guerra" if s[5] else &"aposentar")
 		main.call(&"open_destiny", mode)
-		await _frames(14)
+		var page: CanvasItem = main.get(&"_destiny")
+		var waited: int = 0
+		while page.modulate.a < 0.999 and waited < 600:  # espera o fade da página
+			await process_frame
+			waited += 1
+		await _frames(4)
 		_save(shot + ".png")
 		(main.get(&"_destiny") as Node).call(&"close")
 		await _frames(2)

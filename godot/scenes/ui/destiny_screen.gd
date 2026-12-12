@@ -49,6 +49,8 @@ func _ready() -> void:
 	page.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	page.grow_vertical = Control.GROW_DIRECTION_BOTH
 	add_child(page)
+	# Com texto grande a página encolhe para os botões não saírem da tela.
+	UiTheme.keep_in_view(page)
 	var cols: HBoxContainer = HBoxContainer.new()
 	cols.add_theme_constant_override(&"separation", 34)
 	page.add_child(cols)

@@ -86,5 +86,5 @@ void fragment() {
 	vec3 pap = mix(paper.rgb, paper_dark.rgb, clamp(fib * 0.45 + vig * 0.8, 0.0, 1.0));
 	pap = mix(pap, pap * (0.85 + col * 0.3), tint);
 	vec3 outc = mix(pap, ink.rgb, clamp(ink_amt, 0.0, 1.0));
-	COLOR = vec4(outc, 1.0);
+	COLOR = vec4(outc, COLOR.a);  // COLOR.a traz o modulate: a gravura acompanha o fade da página
 }
