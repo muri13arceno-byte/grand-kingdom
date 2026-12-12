@@ -54,6 +54,9 @@ const SWING: Dictionary[int, float] = {
 	HorseRules.Gait.WALK: 0.28, HorseRules.Gait.TROT: 0.42, HorseRules.Gait.CANTER: 0.58, HorseRules.Gait.GALLOP: 0.72,
 }
 
+## M10: som dos cascos (desligado em quem só aparece de enfeite) e quantos pousaram.
+var hoof_sounds: bool = true
+var hoof_falls: int = 0
 var trunk: Node3D
 var neck: Node3D
 var head: Node3D
@@ -318,6 +321,18 @@ static func _torus(inner: float, outer: float) -> TorusMesh:
 
 ## speed: velocidade no chão (m/s, negativa = ré); turn: quanto está virando
 ## (rad/s, + = para a esquerda); g: marcha (HorseRules.Gait).
+## M10: cada casco que pousa faz barulho (mais forte no galope).
+func _hoof_steps(before: float, phases: Dictionary) -> void:
+	if not is_inside_tree():
+		return
+	var louder: float = 3.0 if gait >= HorseRules.Gait.CANTER else (0.0 if gait == HorseRules.Gait.TROT else -3.0)
+	for leg: String in LEG_NAMES:
+		var off: float = float(phases[leg])
+		if fposmod(phase + off, 1.0) < fposmod(before + off, 1.0):
+			hoof_falls += 1
+			Sfx.play_at("casco", global_position, louder)
+
+
 func animate(delta: float, speed: float, g: int, turn: float = 0.0) -> void:
 	if trunk == null:
 		return
@@ -332,10 +347,13 @@ func animate(delta: float, speed: float, g: int, turn: float = 0.0) -> void:
 	_turn = lerpf(_turn, turn, 1.0 - exp(-4.0 * delta)) if delta > 0.0 else turn
 	var nominal: float = maxf(HorseRules.GAIT_SPEED.get(gait, 1.8), 0.5)
 	var hz: float = STRIDE_HZ.get(gait, 1.0) * clampf(abs_speed / nominal, 0.55, 1.35)
+	var before: float = phase
 	phase = fposmod(phase + hz * delta * signf(speed if moving else 1.0), 1.0)
 	var swing: float = SWING.get(gait, 0.3) * _move
 	var duty: float = DUTY.get(gait, 0.6)
 	var phases: Dictionary = PHASES.get(gait, PHASES[HorseRules.Gait.WALK])
+	if hoof_sounds and moving and _move > 0.4 and speed > 0.0:
+		_hoof_steps(before, phases)
 	for leg: String in LEG_NAMES:
 		_pose_leg(leg, fposmod(phase + float(phases[leg]), 1.0), duty, swing)
 	# Corpo: sobe e desce (duas vezes por passada no trote; balanço no galope).

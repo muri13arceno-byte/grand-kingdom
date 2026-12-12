@@ -89,6 +89,8 @@ const HEALTH_REGEN: float = 1.5
 const HEALTH_REGEN_DELAY: float = 6.0
 ## Dano do último golpe recebido (para quem bateu mostrar).
 var last_hit_amount: int = 0
+## M10: se tinha escudo na hora do golpe (o desgaste pode quebrá-lo antes do som).
+var last_block_shield: bool = false
 ## Quem deu o golpe que derrubou (null se caiu sangrando).
 ## Lado na batalha (M9): -1 = nenhum. Quem tem o mesmo lado não se atropela
 ## nem se acerta com a lança a cavalo.
@@ -100,6 +102,14 @@ var _incoming: Fighter = null
 func _ready() -> void:
 	add_to_group(GROUP)
 	reset_full()
+	# M10: sons de espada, escudo e golpe (o Sfx decide se dá para ouvir).
+	hit_taken.connect(func(_a: Fighter, result: CombatRules.Result, _amount: int, type: CombatRules.DmgType) -> void:
+		Sfx.fighter_hit(self, result, type))
+	attack_resolved.connect(func(target: Fighter, result: CombatRules.Result, _amount: int) -> void:
+		if target == null or result == CombatRules.Result.MISS:
+			Sfx.fighter_swing(self))
+	kicked.connect(func(target: Fighter, _broke: bool) -> void:
+		Sfx.fighter_hit(target, CombatRules.Result.HIT, CombatRules.DmgType.BLUNT))
 
 
 ## Vida (até o limite das feridas) e stamina cheias, de pé e pronto.
@@ -264,6 +274,7 @@ func kick() -> bool:
 ## Um golpe alcançou este lutador. Retorna o resultado e aplica o efeito.
 func receive_attack(attacker: Fighter, dir: int, hold: float = 0.0) -> CombatRules.Result:
 	_incoming = attacker
+	last_block_shield = has_shield()
 	if state == State.DOWN:
 		return CombatRules.Result.MISS
 	var w: WeaponData = attacker.weapon
@@ -340,6 +351,7 @@ func receive_kick(attacker: Fighter, bash: bool = false) -> bool:
 ## segura voa longe e fica sem fôlego.
 func receive_charge(attacker: Fighter, damage: float, charge: bool) -> CombatRules.Result:
 	_incoming = attacker
+	last_block_shield = has_shield()
 	if state == State.DOWN:
 		return CombatRules.Result.MISS
 	var push: Vector3 = _push_from(attacker)
@@ -379,6 +391,7 @@ func receive_trample(attacker: Fighter, speed: float) -> void:
 ## virado para lá e levantado (ou na parede de escudos: `wall`).
 func receive_missile(attacker: Fighter, damage: float, from: Vector3, wall: bool = false) -> CombatRules.Result:
 	_incoming = attacker
+	last_block_shield = has_shield()
 	if state == State.DOWN or body() == null:
 		return CombatRules.Result.MISS
 	var to_src: Vector3 = from - body().global_position

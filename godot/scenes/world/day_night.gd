@@ -52,6 +52,9 @@ var snow_cover: float = 0.0
 var _snap: bool = true
 var _season_key: String = ""
 var _time: float = 0.0
+## M10: clima do lugar (RegionMood) já misturado, e a chave dele.
+var mood: Dictionary = RegionMood.get_mood(&"aldermarch")
+var mood_key: StringName = &"aldermarch"
 
 
 func setup(world: Node3D) -> void:
@@ -109,6 +112,10 @@ func refresh(delta: float) -> void:
 	cloud_amount = lerpf(cloud_amount, float(w["clouds"]), k)
 	wet_amount = lerpf(wet_amount, maxf(float(w["wet"]), rain_amount), 1.0 if _snap else 1.0 - exp(-delta * 0.08))
 	snow_cover = lerpf(snow_cover, snow_cover_target(day, GameState.weather()), 1.0 if _snap else 1.0 - exp(-delta * 0.05))
+	var target_key: StringName = RegionMood.key_now()
+	var target: Dictionary = RegionMood.get_mood(target_key)
+	mood = target if _snap else RegionMood.blend(mood, target, 1.0 - exp(-delta * 0.6))
+	mood_key = target_key
 	_snap = false
 	var light: float = Calendar.daylight(minute, day)
 	var dusk: float = Calendar.dusk(minute, day)
@@ -150,10 +157,10 @@ func _apply_sun(minute: float, day: int, season: StringName, light: float, dusk:
 	var side: float = Calendar.sun_side(minute, day) * PI * 0.5 - 0.4
 	var dir: Vector3 = Vector3(-sin(side) * cos(elev), sin(elev), cos(side) * cos(elev))
 	sun.global_transform.basis = Basis.looking_at(-dir, Vector3.UP)
-	var energy: float = 1.2 * light * (1.0 - cloud_amount * 0.6)
+	var energy: float = 1.2 * light * (1.0 - cloud_amount * 0.6) * float(mood["sun"])
 	sun.light_energy = energy
 	sun.visible = energy > 0.01
-	sun.light_color = SUN_DAY.lerp(SUN_DUSK, dusk * (1.0 - cloud_amount))
+	sun.light_color = SUN_DAY.lerp(SUN_DUSK, dusk * (1.0 - cloud_amount)) * (mood["sun_tint"] as Color)
 	# Lua: do lado oposto, fraca e azulada.
 	var moon_e: float = 0.34 * (1.0 - light) * (1.0 - cloud_amount * 0.55)
 	moon.light_energy = moon_e
@@ -176,12 +183,17 @@ func _apply_sky(light: float, dusk: float) -> void:
 		sky.ground_horizon_color = hor
 	if env == null:
 		return
-	env.ambient_light_energy = lerpf(0.32, 0.7, light)
+	env.ambient_light_energy = lerpf(0.32, 0.7, light) * float(mood["ambient"])
 	env.ambient_light_color = Color(0.45, 0.52, 0.85).lerp(Color(0.85, 0.85, 0.95), light)
 	var fog_day: Color = Palette.FOG_LILAC.lerp(Color(0.74, 0.76, 0.8), grey)
-	env.fog_light_color = Color(0.16, 0.2, 0.34).lerp(fog_day, light).lerp(DUSK_HORIZON, dusk * 0.35 * (1.0 - grey))
-	env.fog_density = 0.004 + fog_amount * 0.024 + rain_amount * 0.004 + snow_amount * 0.006
-	env.adjustment_saturation = lerpf(0.8, 1.05, light) * (1.0 - grey * 0.12)
+	# M10: a cor e a densidade da neblina puxam para o jeito do lugar (de noite, escurece junto).
+	fog_day = fog_day.lerp(mood["tint"] as Color, float(mood["mix"]))
+	var fog_night: Color = Color(0.16, 0.2, 0.34).lerp((mood["tint"] as Color) * 0.25, float(mood["mix"]) * 0.5)
+	env.fog_light_color = fog_night.lerp(fog_day, light).lerp(DUSK_HORIZON, dusk * 0.35 * (1.0 - grey))
+	env.fog_density = 0.004 + fog_amount * 0.024 + rain_amount * 0.004 + snow_amount * 0.006 + float(mood["fog"])
+	env.fog_height = float(mood["floor"])
+	env.fog_height_density = float(mood["height"])
+	env.adjustment_saturation = lerpf(0.8, 1.05, light) * (1.0 - grey * 0.12) * float(mood["sat"])
 
 
 func _apply_lights(light: float) -> void:

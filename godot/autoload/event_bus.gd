@@ -33,3 +33,6 @@ signal weather_changed(weather: StringName)
 signal world_notice(text: String)
 @warning_ignore("unused_signal")
 signal reputation_tier_changed(faction: StringName, tier: int)
+## M10: legenda de um som (acessibilidade: quem não ouve fica sabendo).
+@warning_ignore("unused_signal")
+signal sound_caption(text: String)

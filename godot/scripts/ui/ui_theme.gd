@@ -142,3 +142,32 @@ static func focus_later(target: Control) -> void:
 static func _grab(target: Control) -> void:
 	if is_instance_valid(target) and target.is_inside_tree() and target.is_visible_in_tree():
 		target.grab_focus()
+
+
+## M10: encolhe `c` (em volta do centro) se ele não couber na tela, por exemplo
+## com o texto "Muito grande". Nunca aumenta. Botões continuam clicáveis.
+static func fit_to_view(c: Control, margin: float = 20.0) -> void:
+	if c == null or not c.is_inside_tree():
+		return
+	var avail: Vector2 = c.get_viewport_rect().size - Vector2(margin, margin) * 2.0
+	var need: Vector2 = c.size.max(c.get_combined_minimum_size())
+	if need.x <= 0.0 or need.y <= 0.0:
+		return
+	var k: float = clampf(minf(avail.x / need.x, avail.y / need.y), 0.3, 1.0)
+	c.pivot_offset = need * 0.5
+	c.scale = Vector2(k, k)
+
+
+## Mantém `c` cabendo na tela: ao aparecer e quando a janela muda de tamanho.
+static func keep_in_view(c: Control, margin: float = 20.0) -> void:
+	var fit: Callable = func() -> void:
+		if is_instance_valid(c) and c.is_inside_tree() and c.is_visible_in_tree():
+			fit_to_view(c, margin)
+	var later: Callable = func() -> void: fit.call_deferred()
+	c.visibility_changed.connect(later)
+	c.resized.connect(later)
+	var vp: Viewport = c.get_viewport()
+	vp.size_changed.connect(later)
+	c.tree_exiting.connect(func() -> void:
+		if is_instance_valid(vp) and vp.size_changed.is_connected(later):
+			vp.size_changed.disconnect(later), CONNECT_ONE_SHOT)

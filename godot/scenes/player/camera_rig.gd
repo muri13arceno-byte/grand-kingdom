@@ -75,7 +75,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and lock_target == null:
 		var motion: InputEventMouseMotion = event
-		rotate_view(-motion.relative.x * MOUSE_SENSITIVITY, -motion.relative.y * MOUSE_SENSITIVITY)
+		var k: float = MOUSE_SENSITIVITY * GameSettings.look_sensitivity()
+		rotate_view(-motion.relative.x * k, -motion.relative.y * k * _y_sign())
+
+
+## Opção de acessibilidade (M10): eixo vertical invertido.
+static func _y_sign() -> float:
+	return -1.0 if GameSettings.invert_y() else 1.0
 
 
 func _process(delta: float) -> void:
@@ -87,7 +93,8 @@ func _process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, want, 1.0 - exp(-6.0 * delta))
 		look = Vector2.ZERO
 	if look != Vector2.ZERO:
-		rotate_view(-look.x * PAD_SENSITIVITY * delta, -look.y * PAD_SENSITIVITY * delta)
+		var k: float = PAD_SENSITIVITY * GameSettings.look_sensitivity() * delta
+		rotate_view(-look.x * k, -look.y * k * _y_sign())
 	var p: Dictionary = PRESETS[mode]
 	var t: float = 1.0 - exp(-BLEND_SPEED * delta)
 	_arm.spring_length = lerpf(_arm.spring_length, p["length"] + extra_length, t)

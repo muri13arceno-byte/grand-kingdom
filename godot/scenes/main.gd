@@ -35,6 +35,14 @@ var _fair: HorseFairScreen
 var _battle: Battle
 var _battle_hud: BattleHud
 var _war: WarCouncilScreen
+## M10: a página do destino, a ajuda (H), as opções e as legendas de som.
+var _destiny: DestinyScreen
+var _help: HelpScreen
+var _options: OptionsScreen
+var _captions: SoundCaptions
+var _help_hint: Button
+## Rocabrava caiu nesta batalha: depois do relatório vem o fim da guerra.
+var _war_end_pending: bool = false
 ## Segundos até acordar depois de desmaiar fora de uma luta do pátio.
 const FAINT_TIME: float = 3.5
 
@@ -78,6 +86,7 @@ func _ready() -> void:
 	_build_world()
 	_build_travel()
 	_build_war()
+	_build_destiny()
 	_build_pause_menu()
 	_notice = UiTheme.small_label("", 18, UiTheme.DANGER)
 	_notice.name = "Notice"
@@ -106,6 +115,14 @@ func _ready() -> void:
 ## O inventário abre e fecha aqui, antes da navegação da interface: com ele
 ## aberto, o Tab mudaria o foco entre os botões em vez de fechar.
 func _input(event: InputEvent) -> void:
+	if _destiny.visible or _options.visible:
+		return
+	if event.is_action_pressed(&"help") and not _pause.visible:
+		set_help_open(not _help.visible)
+		get_viewport().set_input_as_handled()
+		return
+	if _help.visible:
+		return
 	if _pause.visible or _dialogue.visible or _shop.visible or _encounter.visible or _orders.visible or _fair.visible \
 			or _war.visible or _battle_hud.is_report_open():
 		return
@@ -136,8 +153,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _dialogue.visible:
 		# A conversa só fecha por uma das 4 falas (uma delas é sempre ir embora).
 		return
-	if _encounter.visible or _battle_hud.is_report_open():
-		return  # o relatório só fecha pelo botão dele
+	if _encounter.visible or _battle_hud.is_report_open() or _destiny.visible:
+		return  # o relatório e a página do destino só fecham pelos botões
+	if event.is_action_pressed(&"pause") and _options.visible:
+		set_options_open(false)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed(&"pause") and _help.visible:
+		set_help_open(false)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed(&"pause") and _map.visible:
 		set_map_open(false)
 		get_viewport().set_input_as_handled()
@@ -167,7 +192,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed and not _pause.visible and not _shop.visible \
 			and not _wait.visible and not _inventory.visible and not _journal.visible and not _any_m8_screen() \
-			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			and not _help.visible and not _options.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
@@ -600,9 +625,11 @@ func _sleep_paid(where: String, price: int) -> void:
 		GameState.add_coins(price)
 
 
-func _back_to_title() -> void:
-	autosave()
+func _back_to_title(save: bool = true) -> void:
+	if save:
+		autosave()
 	GameState.set_paused(false)
+	Campaign.active = ""  # sair no meio da batalha não deixa a neblina dela para trás
 	get_tree().change_scene_to_file(TITLE_SCENE)
 
 
@@ -664,8 +691,8 @@ func _build_pause_menu() -> void:
 	_pause.set_anchors_preset(Control.PRESET_CENTER)
 	_pause.offset_left = -280
 	_pause.offset_right = 280
-	_pause.offset_top = -290
-	_pause.offset_bottom = 290
+	_pause.offset_top = -350
+	_pause.offset_bottom = 350
 	_pause.visible = false
 	$UI.add_child(_pause)
 	var v: VBoxContainer = VBoxContainer.new()
@@ -682,6 +709,18 @@ func _build_pause_menu() -> void:
 	cont.text = "Continuar"
 	cont.pressed.connect(set_menu_open.bind(false))
 	v.add_child(cont)
+	var opts: Button = Button.new()
+	opts.name = "Options"
+	opts.text = "Opções e acessibilidade"
+	opts.pressed.connect(set_options_open.bind(true))
+	v.add_child(opts)
+	var help_btn: Button = Button.new()
+	help_btn.name = "HelpButton"
+	help_btn.text = "Comandos (H)"
+	help_btn.pressed.connect(func() -> void:
+		set_menu_open(false)
+		set_help_open(true))
+	v.add_child(help_btn)
 	_icons_toggle = CheckButton.new()
 	_icons_toggle.text = "Ícones de impacto nas falas"
 	_icons_toggle.button_pressed = GameSettings.dialogue_icons()
@@ -725,11 +764,18 @@ func _build_war() -> void:
 		GameState.set_paused(false)
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		autosave())
+		autosave()
+		if _war_end_pending:
+			_war_end_pending = false
+			GameState.set_flag(&"fim_guerra_visto", true)
+			open_destiny(&"fim_guerra"))
 	_war = WarCouncilScreen.new()
 	$UI.add_child(_war)
 	_war.close_requested.connect(set_war_open.bind(false))
 	_war.battle_chosen.connect(start_battle)
+	_war.retire_requested.connect(func() -> void:
+		set_war_open(false)
+		open_destiny(&"aposentar"))
 	_journey.war_requested.connect(set_war_open.bind(true))
 
 
@@ -778,7 +824,14 @@ func _battle_orders(event: InputEvent) -> bool:
 
 
 func _on_battle_finished(rep: Dictionary) -> void:
+	var war_was_on: bool = not bool(GameState.war.get("rocabrava", false))
 	var notes: PackedStringArray = Battle.apply_report(rep)
+	if bool(rep.get("player_died", false)):
+		# M10: a história acaba aqui. Sem autosave: o save de antes da batalha fica.
+		open_destiny(&"morte")
+		return
+	_war_end_pending = war_was_on and bool(GameState.war.get("rocabrava", false)) \
+			and not GameState.has_flag(&"fim_guerra_visto")
 	var back: Variant = rep.get("return")
 	_player.global_position = back if back is Vector3 else _journey.spawn_point()
 	_player.velocity = Vector3.ZERO
@@ -794,3 +847,95 @@ func _on_battle_finished(rep: Dictionary) -> void:
 	GameState.set_paused(true)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_battle_hud.show_report(rep, notes)
+
+
+# ---------------------------------------------------------------- M10: destinos, ajuda e opções
+
+## A guerra também pode acabar sem você (o cerco vence enquanto você viaja ou
+## espera). Quando nada estiver aberto, a página do fim da guerra aparece uma vez.
+func _process(_delta: float) -> void:
+	if _destiny == null or not bool(GameState.war.get("rocabrava", false)) \
+			or GameState.has_flag(&"fim_guerra_visto") or _war_end_pending:
+		return
+	if GameState.paused or _destiny.visible or _help.visible or _options.visible or _pause.visible \
+			or _dialogue.visible or _inventory.visible or _journal.visible or _shop.visible or _wait.visible \
+			or _war.visible or _any_m8_screen() or _battle_hud.is_report_open() or _combat_busy() \
+			or _journey.is_busy():
+		return
+	GameState.set_flag(&"fim_guerra_visto", true)
+	open_destiny(&"fim_guerra")
+
+
+func _build_destiny() -> void:
+	_destiny = DestinyScreen.new()
+	$UI.add_child(_destiny)
+	_destiny.continue_requested.connect(func() -> void:
+		_destiny.close()
+		$UI/Help.visible = true
+		GameState.set_paused(false)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	# Morte e espada pendurada: sem autosave (o último save continua lá).
+	_destiny.title_requested.connect(func() -> void:
+		_destiny.close()
+		_back_to_title(_destiny.mode == &"fim_guerra"))
+	_help = HelpScreen.new()
+	$UI.add_child(_help)
+	_help.close_requested.connect(set_help_open.bind(false))
+	_options = OptionsScreen.new()
+	$UI.add_child(_options)
+	_options.close_requested.connect(set_options_open.bind(false))
+	_captions = SoundCaptions.new()
+	$UI.add_child(_captions)
+	# A lista fixa de comandos saiu da tela: fica só a câmera e o botão de ajuda.
+	($UI/Help/Keys as Control).visible = false
+	_help_hint = Button.new()
+	_help_hint.name = "HelpHint"
+	_help_hint.text = "Ajuda (H)"
+	_help_hint.focus_mode = Control.FOCUS_NONE
+	_help_hint.theme = UiTheme.get_theme()
+	_help_hint.pressed.connect(set_help_open.bind(true))
+	$UI/Help.add_child(_help_hint)
+	_help_hint.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	GameSettings.apply_text_scale(get_tree())
+
+
+## A página do destino (morte, fim da guerra ou espada pendurada).
+func open_destiny(mode: StringName, id: StringName = &"") -> void:
+	if _war.visible:
+		set_war_open(false)
+	_help.visible = false
+	$UI/Help.visible = false
+	_hud.set_prompt("")
+	GameState.set_paused(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_destiny.open(mode, id)
+
+
+## Ajuda (H): todos os comandos, por assunto. Pausa o jogo.
+func set_help_open(open: bool) -> void:
+	if open and (_destiny.visible or _dialogue.visible or _inventory.visible or _journal.visible
+			or _shop.visible or _wait.visible or _war.visible or _battle_hud.is_report_open() or _any_m8_screen()):
+		return
+	_help.visible = open
+	if open:
+		_help.refresh(_battle.is_busy(), _player.is_mounted())
+		GameState.set_paused(true)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		(_help.find_child("Close", true, false) as Button).grab_focus()
+	elif not _pause.visible:
+		GameState.set_paused(false)
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Opções (acessibilidade), abertas do menu de pausa.
+func set_options_open(open: bool) -> void:
+	_options.visible = open
+	_pause.visible = not open
+	if open:
+		_options.refresh()
+		(_options.find_child("Close", true, false) as Button).grab_focus()
+	else:
+		_icons_toggle.set_pressed_no_signal(GameSettings.dialogue_icons())
+		(_pause.find_child("Continue", true, false) as Button).grab_focus()

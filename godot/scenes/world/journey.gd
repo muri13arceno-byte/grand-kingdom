@@ -365,6 +365,7 @@ func _on_fight_finished(result: String) -> void:
 	match result:
 		"venceu":
 			text = Encounters.loot(enc)
+			GameState.add_fame(2)
 			if enc.get("kind") == "bandidos" and Orders.on_bandits_beaten(enc["a"], enc["b"]):
 				text += " A ordem de caça está cumprida: falta contar ao sargento."
 		"perdeu":

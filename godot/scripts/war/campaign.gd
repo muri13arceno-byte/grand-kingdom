@@ -135,6 +135,7 @@ static func _fought_without_you(id: String) -> String:
 	var title: String = String(Battle.BATTLES[id]["title"])
 	if GameState.has_flag(&"alistado"):
 		GameState.add_merit(-1)
+		GameState.add_honor(-5)
 		return "%s aconteceu sem você (%s). O Marechal deu pela sua falta." % [title, "vitória" if won else "derrota"]
 	return "Notícia da fronteira: %s terminou em %s para Valdória." % [title, "vitória" if won else "derrota"]
 

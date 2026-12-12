@@ -80,6 +80,7 @@ static func punish(witness_ids: Array[String], value: int, fighter: Fighter) -> 
 	Factions.change(&"povo", -8)
 	Factions.change(&"valdoria", -4)
 	GameState.add_merit(-2)
+	GameState.add_honor(-10)
 	GameState.change_relation(&"gunilde", -3)
 	for id: String in witness_ids:
 		GameState.remember(StringName(id), "crime")
