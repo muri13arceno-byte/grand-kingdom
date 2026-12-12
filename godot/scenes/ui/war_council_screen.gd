@@ -6,12 +6,16 @@ extends PanelContainer
 
 signal close_requested
 signal battle_chosen(id: String)
+## M10: encerrar a história aqui (o destino sai do que você fez até agora).
+signal retire_requested
 
 var _battles: VBoxContainer
 var _band: VBoxContainer
 var _status: Label
 var _coins: Label
 var _ride: Button
+var _retire: Button
+var _retire_armed: bool = false
 
 
 func _ready() -> void:
@@ -62,6 +66,11 @@ func _ready() -> void:
 	bottom.add_child(_coins)
 	_status = UiTheme.small_label("", 17, UiTheme.DANGER)
 	bottom.add_child(_status)
+	_retire = Button.new()
+	_retire.name = "Retire"
+	_retire.tooltip_text = "Encerra a história e mostra o seu destino. O último save automático continua lá."
+	_retire.pressed.connect(_on_retire)
+	bottom.add_child(_retire)
 	var close: Button = Button.new()
 	close.name = "Close"
 	close.text = "Fechar (Esc)"
@@ -69,7 +78,20 @@ func _ready() -> void:
 	bottom.add_child(close)
 
 
+## Pede confirmação: o primeiro clique só avisa.
+func _on_retire() -> void:
+	if not _retire_armed:
+		_retire_armed = true
+		_retire.text = "Tem certeza? Clique de novo"
+		_status.text = "Pendurar a espada encerra a história."
+		return
+	_retire_armed = false
+	retire_requested.emit()
+
+
 func refresh() -> void:
+	_retire_armed = false
+	_retire.text = "Pendurar a espada"
 	_clear(_battles)
 	_clear(_band)
 	for id: String in Battle.BATTLES:

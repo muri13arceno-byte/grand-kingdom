@@ -64,6 +64,9 @@ var troop_kills: Dictionary = {}
 var fallen_troops: Array[String] = []
 var lost: Array[int] = [0, 0]
 var player_fell: bool = false
+## M10: caiu e não levantou (o destino de mártir). allow_death = false nos testes e prints.
+var player_died: bool = false
+var allow_death: bool = true
 var result: String = ""
 ## Cerco.
 var siege_phase: int = WarRules.SiegePhase.APROXIMACAO
@@ -164,6 +167,7 @@ func _reset_counters() -> void:
 	fallen_troops.clear()
 	lost = [0, 0]
 	player_fell = false
+	player_died = false
 	result = ""
 	siege_phase = WarRules.SiegePhase.APROXIMACAO
 	gate_hp = WarRules.GATE_HP
@@ -417,7 +421,17 @@ func _begin_fight() -> void:
 	else:
 		phase_changed.emit(0, title, "Quebre a linha de Graumark ou ponha os esquadrões dela em fuga.")
 	line.emit("Marechal", "Em formação! Esperem a minha ordem... e a sua.", 4.0)
+	# M10: a trompa toca e as duas linhas gritam.
+	Sfx.play("trompa")
+	for s: Squad in squads:
+		_cry(s)
 	changed.emit()
+
+
+## M10: grito de guerra do esquadrão (na carga e no começo).
+func _cry(s: Squad) -> void:
+	if s != null and not s.is_out():
+		Sfx.war_cry(s.center() + Vector3(0, 1.6, 0), 2.0 if s.side == 0 else 0.0)
 
 
 # ---------------------------------------------------------------- laço
@@ -747,6 +761,7 @@ func shoot(u: BattleSoldier, at: Node3D) -> void:
 	var a: float = u._rng.randf() * TAU
 	aim += Vector3(cos(a), 0.0, sin(a)) * spread * sqrt(u._rng.randf())
 	arrows.launch(from, WarRules.arrow_velocity(from, aim), u.fighter, u.side)
+	Sfx.play_at("flecha", from, -2.0)
 
 
 ## A flecha pegou em alguém? (chamado por ArrowFlight)
@@ -895,6 +910,7 @@ func give_order(key: int) -> String:
 		1:
 			for s: Squad in list:
 				s.set_order(WarRules.Order.CARREGAR)
+				_cry(s)
 			text = "Carregar!"
 		2:
 			var k: int = 0
@@ -954,14 +970,18 @@ func _enemy_general(delta: float) -> void:
 			WarRules.Kind.INFANTARIA:
 				if mode == &"campo" and elapsed > 8.0 and s.order != WarRules.Order.CARREGAR:
 					s.set_order(WarRules.Order.CARREGAR)
+					_cry(s)
 				elif mode == &"cerco" and s.order != WarRules.Order.CARREGAR:
 					if s.id == &"g_guarnicao" and elapsed > 6.0:
 						s.set_order(WarRules.Order.CARREGAR)
+						_cry(s)
 					elif _attackers_near_plaza() > 0 and s.id == &"g_capitao":
 						s.set_order(WarRules.Order.CARREGAR)
+						_cry(s)
 			WarRules.Kind.CAVALARIA:
 				if (any_engaged or elapsed > 45.0) and s.order != WarRules.Order.CARREGAR:
 					s.set_order(WarRules.Order.CARREGAR)
+					_cry(s)
 					line.emit("", "A cavalaria de Graumark saiu a galope!", 3.0)
 
 
@@ -990,6 +1010,7 @@ func _marshal_general(delta: float) -> void:
 				go = any_engaged or elapsed > 40.0
 		if go:
 			s.set_order(WarRules.Order.CARREGAR)
+			_cry(s)
 			line.emit(s.officer, "%s, avante!" % s.label, 2.5)
 			changed.emit()
 
@@ -1203,7 +1224,9 @@ func _check_end() -> void:
 		return
 	if player != null and player.fighter.is_down() and not player_fell:
 		player_fell = true
-		line.emit("", "Você caiu. A batalha segue sem você...", 3.0)
+		# M10: às vezes quem cai não levanta mais (mais feridas graves, mais chance).
+		player_died = allow_death and Destiny.roll_death(player.fighter.wounds, battle_id, _rng)
+		line.emit("", "Você caiu... e o mundo ficou quieto." if player_died else "Você caiu. A batalha segue sem você...", 3.0)
 		_finish(_auto_result())
 		return
 	var you_out: bool = side_out(0)
@@ -1246,8 +1269,10 @@ func _finish(r: String) -> void:
 	_state_timer = 0.0
 	if r == "venceu":
 		line.emit("Marechal", "Vitória! Por Valdória!" if mode == &"campo" else "Rocabrava é nossa de novo!", 4.0)
+		Sfx.play("vitoria")
 	else:
 		line.emit("Marechal", "Recuar! Todos para o acampamento!", 4.0)
+		Sfx.play("trompa", -3.0)
 	for u: BattleSoldier in soldiers:
 		if u.squad != null and u.side == (1 if r == "venceu" else 0) and u.is_fighting():
 			u.squad.is_routed = true
@@ -1264,7 +1289,7 @@ func _end() -> void:
 func report() -> Dictionary:
 	return {"id": battle_id, "title": title, "result": result, "kills": player_kills,
 		"lost": lost.duplicate(), "fallen": fallen_troops.duplicate(), "troop_kills": troop_kills.duplicate(),
-		"player_fell": player_fell, "mode": String(mode), "phase": siege_phase,
+		"player_fell": player_fell, "player_died": player_died, "mode": String(mode), "phase": siege_phase,
 		"return": _return_pos}
 
 
@@ -1326,6 +1351,10 @@ static func apply_report(rep: Dictionary) -> PackedStringArray:
 	var won: bool = rep.get("result", "") == "venceu"
 	var first: bool = GameState.battles.get(id, "") != "venceu"
 	var kills: int = int(rep.get("kills", 0))
+	# M10: fama e honra para os destinos.
+	GameState.add_fame((8 if first else 3) if won else 2)
+	GameState.add_fame(mini(kills, 10))
+	GameState.add_honor(2 if won else 1)
 	if won:
 		GameState.add_merit(3 if first else 1)
 		var loot: int = (14 if first else 6) + 2 * kills

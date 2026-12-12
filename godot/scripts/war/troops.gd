@@ -93,6 +93,7 @@ static func pay_wages() -> String:
 		return "Você pagou o soldo da sua lança: −%s." % CharacterOptions.money_text(due)
 	var t: Dictionary = GameState.troops[GameState.troops.size() - 1]
 	GameState.troops.remove_at(GameState.troops.size() - 1)
+	GameState.add_honor(-3)
 	return "Sem soldo para a lança: %s desertou de madrugada." % String(t.get("name", "?"))
 
 

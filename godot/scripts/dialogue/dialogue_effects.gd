@@ -143,6 +143,7 @@ static func apply(e: Dictionary) -> String:
 		"crime":
 			GameState.remember(StringName(target), "crime")
 			Factions.change(&"valdoria", -maxi(n, 1))
+			GameState.add_honor(-5)
 		"depois":
 			GameState.set_flag(StringName("depois_%s" % target), true if n == 0 else v)
 		"marca":

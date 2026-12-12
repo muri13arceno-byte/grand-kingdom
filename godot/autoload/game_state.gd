@@ -58,6 +58,9 @@ var troops: Array[Dictionary] = []
 var battles: Dictionary = {}
 ## M9: a guerra em andamento (Campaign): próximas batalhas e o que já aconteceu.
 var war: Dictionary = {}
+## M10: fama (0..100) e honra (−100..+100) para os destinos (Destiny).
+var fame: int = 0
+var honor: int = 0
 ## Dias fora do Pátio sem ordem até contar como falta.
 const AWAY_GRACE: int = 2
 
@@ -95,6 +98,8 @@ func reset() -> void:
 	troops.clear()
 	battles.clear()
 	war = {}
+	fame = 0
+	honor = 0
 
 
 ## Começa um jogo novo com a ficha: moedas, itens, habilidades e missão pessoal.
@@ -246,8 +251,18 @@ func promote(limit: int = Ranks.MAX_RANK_NOW) -> bool:
 	if rank >= limit:
 		return false
 	rank += 1
+	add_fame(5)
 	EventBus.rank_changed.emit(rank)
 	return true
+
+
+## M10: fama (o que contam de você) e honra (o que você fez quando ninguém mandava).
+func add_fame(amount: int) -> void:
+	fame = clampi(fame + amount, 0, Destiny.FAME_MAX)
+
+
+func add_honor(amount: int) -> void:
+	honor = clampi(honor + amount, Destiny.HONOR_MIN, Destiny.HONOR_MAX)
 
 
 # ---------------------------------------------------------------- NPCs
@@ -362,6 +377,7 @@ func _new_day() -> void:
 		set_flag(&"furto_pendente", false)
 		set_flag(&"furtou_gunilde", true)
 		Factions.change(&"povo", -1)
+		add_honor(-6)
 	_pay_soldo()
 	var wages: String = Troops.pay_wages()
 	if not wages.is_empty():
@@ -420,6 +436,7 @@ func _check_absence() -> void:
 	away_days += 1
 	if away_days >= AWAY_GRACE:
 		add_merit(-1)
+		add_honor(-3)
 		Factions.change(&"companhia", -2)
 		EventBus.world_notice.emit("Faltou à chamada no Pátio. O sargento anotou, e o Tibald espalhou.")
 
@@ -454,6 +471,7 @@ func to_dict() -> Dictionary:
 		"own_horse": own_horse.duplicate(true), "away_days": away_days,
 		"troops": troops.duplicate(true), "battles": battles.duplicate(true),
 		"war": war.duplicate(true),
+		"fame": fame, "honor": honor,
 	}
 	if player_position is Vector3:
 		var p: Vector3 = player_position
@@ -526,6 +544,9 @@ func from_dict(data: Dictionary, new_sheet: CharacterSheet) -> void:
 			if fought[k] is String:
 				battles[str(k)] = fought[k]
 	war = Campaign.read_save(data.get("war", {}))
+	# M10: saves antigos começam com fama e honra zeradas.
+	fame = clampi(_int(data.get("fame"), 0), 0, Destiny.FAME_MAX)
+	honor = clampi(_int(data.get("honor"), 0), Destiny.HONOR_MIN, Destiny.HONOR_MAX)
 	var pos: Variant = data.get("position", null)
 	if pos is Array and pos.size() == 3 and (pos as Array).all(func(n: Variant) -> bool: return n is int or n is float):
 		player_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))

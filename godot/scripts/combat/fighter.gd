@@ -100,6 +100,14 @@ var _incoming: Fighter = null
 func _ready() -> void:
 	add_to_group(GROUP)
 	reset_full()
+	# M10: sons de espada, escudo e golpe (o Sfx decide se dá para ouvir).
+	hit_taken.connect(func(_a: Fighter, result: CombatRules.Result, _amount: int, type: CombatRules.DmgType) -> void:
+		Sfx.fighter_hit(self, result, type))
+	attack_resolved.connect(func(target: Fighter, result: CombatRules.Result, _amount: int) -> void:
+		if target == null or result == CombatRules.Result.MISS:
+			Sfx.fighter_swing(self))
+	kicked.connect(func(target: Fighter, _broke: bool) -> void:
+		Sfx.fighter_hit(target, CombatRules.Result.HIT, CombatRules.DmgType.BLUNT))
 
 
 ## Vida (até o limite das feridas) e stamina cheias, de pé e pronto.

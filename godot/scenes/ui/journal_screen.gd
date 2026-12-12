@@ -87,6 +87,16 @@ func refresh() -> void:
 		_side.add_child(UiTheme.small_label("A Coroa te deve %s de soldo atrasado." % CharacterOptions.money_text(GameState.soldo_owed), 16, UiTheme.DANGER))
 	_side.add_child(UiTheme.small_label("Onde: %s" % WorldMap.place_name(GameState.region), 16, UiTheme.INK))
 	_side.add_child(UiTheme.small_label(HorseMarket.journal_line(), 16, UiTheme.INK))
+	# M10: as medidas do destino, em palavras (sem número).
+	_side.add_child(HSeparator.new())
+	_side.add_child(UiTheme.title_label("O que dizem de você", 22))
+	for row: Array in Destiny.ledger():
+		if row[0] == "Patente":
+			continue
+		var dl: Label = UiTheme.small_label("%s — %s" % [row[0], row[1]], 16, UiTheme.INK)
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dl.custom_minimum_size = Vector2(420, 0)
+		_side.add_child(dl)
 	_side.add_child(HSeparator.new())
 	_side.add_child(UiTheme.title_label("Facções", 22))
 	for f: StringName in Factions.LIST:

@@ -175,6 +175,7 @@ static func resolve(enc: Dictionary, choice: String, mounted: bool, horse_speed:
 			var all: int = GameState.coins
 			GameState.add_coins(-all)
 			Factions.change(&"companhia", -1)
+			GameState.add_honor(-2)
 			return {"text": "Você joga a bolsa no chão. Eles pegam e somem na mata, rindo.", "fight": false, "done": true}
 		"comida":
 			var uid: int = food_uid(inv)
@@ -182,6 +183,7 @@ static func resolve(enc: Dictionary, choice: String, mounted: bool, horse_speed:
 				return {"text": "Você não tem comida.", "fight": false, "done": false}
 			inv.remove(uid, 1)
 			Factions.change(&"povo", 1)
+			GameState.add_honor(4)
 			return {"text": "O mais velho pega a comida com as duas mãos. \"Que a Chama te guarde, irmão.\" Eles somem para o oeste.", "fight": false, "done": true}
 		"ameacar":
 			var ok: bool = rng.randf() < skill_chance(&"fala", 20)
